@@ -23,6 +23,7 @@ salin dan ekspor notulen lengkap dengan pemeriksaan nama, cadangan data, tema da
 - Model usang: tabel `MODEL_USANG` di layanan.py memunculkan spanduk Ganti atau Biarkan; tidak pernah mengganti sendiri.
 - Tipe notulen: 10 tipe berupa berkas Markdown dengan kategori dan 'cocok untuk'; katalog di halaman rapat.
   Hasil AI untuk 5 tipe baru belum diuji dengan model sungguhan (Ollama tidak ada di sesi cloud).
+  Uji di laptop: `uji\\uji_tipe_notulen.py` memakai skenario fiktif `uji\\skenario_fiktif.py` (tanpa rekaman, tanpa awan).
 - Kualitas: tes otomatis (sekitar 382, dihitung dari 341 + 41 tes baru), mutasi untuk logika keamanan, pemeriksaan kontras warna.
 
 ## Daftar tugas
