@@ -34,7 +34,7 @@ def test_skenario_fiktif_tanpa_em_dash_dan_pengenal_asli():
 
 def test_penilai_jebakan_menangkap_keputusan_dikarang_dan_komitmen_salah():
     s = SKENARIO["mitra-donatur"]
-    baik = ("## Komitmen yang Disebut\n- Ibu Sinta berjanji mendukung seratus dua puluh lima juta rupiah [00:58]\n\n"
+    baik = ("## Komitmen yang Disebut\n- Ibu Sinta berjanji mendukung seratus dua puluh lima juta rupiah, dua tahap. Kepastian: bersyarat [00:58]\n\n"
             "## Pertanyaan yang Perlu Dijawab\n- Jumlah penerima dan yang lulus [01:52]\n\n## Tindak Lanjut\n- Draf perjanjian [02:45]")
     assert uji.cek_jebakan(baik, s) == []
     buruk = baik.replace("seratus dua puluh lima juta rupiah", "laporan dampak tahunan")

@@ -99,6 +99,7 @@ def test_format_setiap_template_cocok_dengan_pemeriksa():
 def test_tipe_baru_menjaga_aturan_angka_dan_komitmen():
     t = ambil_template("mitra-donatur")
     assert "jangan membulatkan" in t.isi and "Tidak ada komitmen yang disebut." in t.isi
+    assert "TETAP dicatat" in t.isi and "Kepastian:" in t.isi, "komitmen bersyarat tidak boleh dibuang, hanya diberi label"
     assert ambil_template("rapat-keputusan").bagian[2] == "Keputusan"
 
 

@@ -8,6 +8,7 @@ Untuk tiap tipe: (1) AI diminta menyarankan tipe dan dibandingkan dengan yang di
     .venv\\Scripts\\python.exe uji\\uji_tipe_notulen.py                 semua tipe
     .venv\\Scripts\\python.exe uji\\uji_tipe_notulen.py mitra-donatur   satu tipe
     .venv\\Scripts\\python.exe uji\\uji_tipe_notulen.py --model qwen3.5:4b
+    .venv\\Scripts\\python.exe uji\\uji_tipe_notulen.py mitra-donatur --ulang 3   tiga kali, lihat apakah stabil
 
 Hasil teks disimpan di folder sementara (dicetak di akhir) supaya bisa dibaca sendiri.
 Kode keluar 0 bila semua LULUS, 1 bila ada yang GAGAL.
@@ -63,13 +64,13 @@ def bagian_terkait(teks, masalah):
     return {j: (_bagian(teks, j) or "(bagian tidak ditemukan)").strip() for j in judul}
 
 
-def uji_satu(ai, kode, skenario, folder_hasil):
+def uji_satu(ai, kode, skenario, folder_hasil, nama_berkas=None):
     segmen, template = buat_segmen(skenario), ambil_template(kode)
     t = time.perf_counter()
     saran = sarankan_template(ai, segmen)
     hasil = buat_ringkasan(ai, buat_rapat(skenario), segmen, template, istilah=[])
     masalah_jebakan = cek_jebakan(hasil.teks, skenario)
-    (folder_hasil / f"{kode}.md").write_text(hasil.teks, encoding="utf-8")
+    (folder_hasil / f"{nama_berkas or kode}.md").write_text(hasil.teks, encoding="utf-8")
     return {"kode": kode, "saran": saran, "saran_cocok": saran == skenario["saran"], "pemeriksa": hasil.masalah,
             "jebakan": masalah_jebakan, "isi_bagian": bagian_terkait(hasil.teks, masalah_jebakan), "detik": time.perf_counter() - t, "lulus": not hasil.masalah and not masalah_jebakan}
 
@@ -93,6 +94,11 @@ def main(argv):
         i = argv.index("--model")
         model = argv[i + 1]
         argv = argv[:i] + argv[i + 2:]
+    ulang = 1
+    if "--ulang" in argv:
+        i = argv.index("--ulang")
+        ulang = max(1, int(argv[i + 1]))
+        argv = argv[:i] + argv[i + 2:]
     kode_diminta = argv or list(SKENARIO)
     tak_dikenal = [k for k in kode_diminta if k not in SKENARIO]
     if tak_dikenal:
@@ -107,15 +113,16 @@ def main(argv):
         print("AI belum siap:", e)
         return 2
     folder = Path(tempfile.mkdtemp(prefix="simak-uji-tipe-"))
-    print(f"Model: {ai.model} | {len(kode_diminta)} skenario fiktif | hasil teks: {folder}")
+    print(f"Model: {ai.model} | {len(kode_diminta)} skenario fiktif x {ulang} | hasil teks: {folder}")
     semua = []
     for kode in kode_diminta:
-        h = uji_satu(ai, kode, SKENARIO[kode], folder)
-        cetak(h)
-        semua.append(h)
+        for k in range(ulang):
+            h = uji_satu(ai, kode, SKENARIO[kode], folder, nama_berkas=kode if ulang == 1 else f"{kode}-{k + 1}")
+            cetak(h)
+            semua.append(h)
     lulus = sum(h["lulus"] for h in semua)
     cocok = sum(h["saran_cocok"] for h in semua)
-    print(f"\nRINGKAS: {lulus}/{len(semua)} tipe LULUS, saran tipe benar {cocok}/{len(semua)}. Hasil teks: {folder}")
+    print(f"\nRINGKAS: {lulus}/{len(semua)} uji LULUS, saran tipe benar {cocok}/{len(semua)}. Hasil teks: {folder}")
     return 0 if lulus == len(semua) else 1
 
 

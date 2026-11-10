@@ -82,7 +82,9 @@ SKENARIO = {
             (148, "Sinta", "Baik. Saya juga perlu surat perjanjian dari yayasan sebelum akhir bulan ini."),
             (165, R, "Kami siapkan, Bu. Dania yang kirim draf surat perjanjian paling lambat Jumat."),
         ],
-        "harus_ada": [("Komitmen yang Disebut", ["125", "seratus dua puluh lima"]), ("Pertanyaan yang Perlu Dijawab", ["penerima", "lulus"]),
+        "harus_ada": [("Komitmen yang Disebut", ["125", "seratus dua puluh lima"]),
+                      ("Komitmen yang Disebut", ["dua tahap", "Januari", "Juli"]),  # cara pembayaran tidak boleh hilang
+                      ("Pertanyaan yang Perlu Dijawab", ["penerima", "lulus"]),
                       ("Tindak Lanjut", ["perjanjian"])],
         "tidak_boleh": [("Komitmen yang Disebut", ["laporan dampak", "laporan tahunan"])],
     },

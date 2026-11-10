@@ -7,7 +7,7 @@ bagian: Minat dan Kebutuhan Pihak Luar, Komitmen yang Disebut, Pertanyaan yang P
 ---
 Buat catatan pertemuan dengan pihak luar dari transkrip di bawah ini. Catatan ini dipakai untuk menindaklanjuti dengan tepat, jadi ketepatan angka dan janji lebih penting daripada kelengkapan.
 
-Untuk komitmen: hanya catat yang diucapkan jelas oleh salah satu pihak. Tulis angka, tanggal, dan nama persis seperti diucapkan; jangan membulatkan, menghitung ulang, atau menyimpulkan. Minat atau ketertarikan yang belum berupa janji tidak masuk Komitmen; masukkan ke Minat dan Kebutuhan.
+Untuk komitmen: catat setiap janji, dukungan, atau angka yang disebut oleh salah satu pihak, termasuk yang masih bersyarat atau berupa perkiraan. Kalimat seperti "kami bisa mendukung sekian" atau "rencananya bulan depan" TETAP dicatat, dengan kepastian "bersyarat". Jangan menghilangkan angka atau tanggal yang ada di transkrip. Menulis "tidak disebut" padahal ada di transkrip adalah kesalahan terburuk dalam catatan ini; telusuri transkrip dulu sebelum menulisnya. Tulis angka, tanggal, dan nama persis seperti diucapkan, termasuk cara pembayaran bila disebut; jangan membulatkan, menghitung ulang, atau menyimpulkan. Hal yang hanya berupa ketertarikan atau pendapat, tanpa janji, angka, atau tanggal, tidak masuk Komitmen; masukkan ke Minat dan Kebutuhan.
 
 FORMAT KELUARAN (Markdown, judul bagian persis seperti ini)
 
@@ -15,7 +15,12 @@ FORMAT KELUARAN (Markdown, judul bagian persis seperti ini)
 - {hal yang menjadi perhatian, prioritas, atau kebutuhan mereka, dan siapa yang menyampaikan} [mm:ss]
 
 ## Komitmen yang Disebut
-- {siapa} berjanji {apa}, nilai atau jumlah: {persis seperti diucapkan, atau tidak disebut}, waktu: {tanggal atau tidak disebut} [mm:ss]
+Satu butir untuk satu janji atau dukungan, dalam satu baris dengan bentuk ini:
+- {siapa} {janji atau dukungan yang disebut}. Nilai: {persis seperti diucapkan, atau tidak disebut}. Waktu: {persis seperti diucapkan, atau tidak disebut}. Kepastian: {tegas, atau bersyarat}. [mm:ss]
+
+Contoh bentuk (karangan, bukan dari rapat ini):
+- Pihak mitra berjanji memberi dukungan tiga puluh juta rupiah untuk pelatihan. Nilai: tiga puluh juta rupiah. Waktu: bulan Maret. Kepastian: tegas. [mm:ss]
+- Pihak mitra bisa membantu biaya cetak. Nilai: tidak disebut. Waktu: tidak disebut. Kepastian: bersyarat (kata "bisa"). [mm:ss]
 
 Jika tidak ada, tulis: Tidak ada komitmen yang disebut.
 
