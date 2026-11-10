@@ -1,0 +1,79 @@
+# Membangun pemasang Simak (exe) di komputer Windows milik GitHub, lalu memeriksanya.
+# Cara pakai: tab Actions > "Bangun pemasang Simak" > Run workflow. Hasilnya ada di bagian Artifacts.
+# Berjalan juga otomatis pada pull request ke main yang mengubah kode, template, atau pemasang.
+# Pemasang tidak bertanda tangan digital, jadi Windows akan menampilkan SmartScreen.
+name: Bangun pemasang Simak
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - "notula/**"
+      - "konfigurasi/**"
+      - "pemasang/**"
+      - "jalankan_simak.py"
+      - "requirements.txt"
+      - ".github/workflows/bangun-exe.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  bangun:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Pasang pustaka
+        run: |
+          python -m venv .venv
+          .\.venv\Scripts\python.exe -m pip install --upgrade pip
+          .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+
+      - name: Pasang Inno Setup
+        run: choco install innosetup -y --no-progress
+
+      # Tahap awal: tes dijalankan, tetapi belum menghentikan build bila ada yang gagal (di GitHub tidak ada
+      # mikrofon dan WebView2 seperti di laptop pemilik). Hasilnya tetap terlihat di log. Ketatkan setelah stabil.
+      - name: Tes otomatis
+        continue-on-error: true
+        run: .\.venv\Scripts\python.exe -m pytest -q
+
+      - name: Bangun pemasang
+        run: .\pemasang\bangun.ps1
+
+      - name: Periksa isi pemasang (--cek-paket)
+        run: |
+          $hasil = Join-Path $env:RUNNER_TEMP "hasil-cek.txt"
+          Start-Process -FilePath ".\pemasang\hasil\Simak\Simak.exe" -ArgumentList @("--cek-paket", $hasil) -Wait
+          if (-not (Test-Path $hasil)) { throw "Simak.exe tidak menulis hasil pemeriksaan" }
+          Get-Content $hasil
+          Copy-Item $hasil "hasil-cek.txt"
+          # Di GitHub tidak ada perangkat suara, jadi 'daftar mikrofon' boleh gagal. Yang lain tidak.
+          $gagal = Select-String -Path $hasil -Pattern '^GAGAL' | Where-Object { $_.Line -notmatch 'daftar mikrofon' }
+          if ($gagal) { throw "Pemeriksaan gagal:`n$($gagal.Line -join "`n")" }
+
+      - name: Pastikan nama pemasang sesuai versi
+        run: |
+          $versi = (Select-String -Path notula\jembatan.py -Pattern '^VERSI = "(.+)"').Matches[0].Groups[1].Value
+          $berkas = "pemasang\keluar\Simak-Setup-$versi.exe"
+          if (-not (Test-Path $berkas)) { throw "Tidak ada $berkas" }
+          "{0}: {1:N0} MB" -f $berkas, ((Get-Item $berkas).Length / 1MB)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Simak-pemasang
+          path: |
+            pemasang/keluar/Simak-Setup-*.exe
+            hasil-cek.txt
+          retention-days: 14
+          if-no-files-found: error
