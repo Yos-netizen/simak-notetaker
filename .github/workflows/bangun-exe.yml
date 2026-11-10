@@ -1,11 +1,22 @@
 # Membangun pemasang Simak (exe) di komputer Windows milik GitHub, lalu memeriksanya.
-# Cara pakai: tab Actions > "Bangun pemasang Simak" > Run workflow. Hasilnya ada di bagian Artifacts.
-# Berjalan juga otomatis pada pull request ke main yang mengubah kode, template, atau pemasang.
+# Cara pakai (setelah berkas ini ada di main): tab Actions > "Bangun pemasang Simak" > Run workflow.
+#   - Tanpa centang: hanya membangun dan memeriksa. Hasilnya ada di bagian Artifacts (14 hari).
+#   - Dengan centang "rilis": sesudah lulus, dibuat DRAF rilis berisi pemasang dan catatan dari CHANGELOG.md.
+#     Draf hanya terlihat oleh yang punya akses ke repo. Rilis baru tampil ke orang lain setelah Anda menekan Publish.
+# Berjalan juga otomatis pada pull request ke main yang mengubah kode, template, atau pemasang (tanpa rilis),
+# dan pada tag v* (misalnya v0.9.0) yang dibuat dari versi yang sama dengan VERSI di notula/jembatan.py.
 # Pemasang tidak bertanda tangan digital, jadi Windows akan menampilkan SmartScreen.
 name: Bangun pemasang Simak
 
 on:
   workflow_dispatch:
+    inputs:
+      rilis:
+        description: "Buat draf rilis setelah pemasang lulus pemeriksaan"
+        type: boolean
+        default: false
+  push:
+    tags: ["v*"]
   pull_request:
     branches: [main]
     paths:
@@ -19,6 +30,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: bangun-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   bangun:
     runs-on: windows-latest
@@ -29,6 +44,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Cek nomor versi dan catatan perubahan
+        run: |
+          $versi = (Select-String -Path notula\jembatan.py -Pattern '^VERSI = "(.+)"').Matches[0].Groups[1].Value
+          if (-not (Select-String -Path CHANGELOG.md -Pattern "^## $([regex]::Escape($versi))( |$)" -Quiet)) {
+            throw "CHANGELOG.md belum punya bagian '## $versi'. Tulis catatan perubahan sebelum membangun."
+          }
+          if ($env:GITHUB_REF -like 'refs/tags/v*' -and $env:GITHUB_REF_NAME -ne "v$versi") {
+            throw "Tag $env:GITHUB_REF_NAME tidak sama dengan versi aplikasi v$versi"
+          }
+          "Versi $versi"
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -38,6 +64,9 @@ jobs:
           python -m venv .venv
           .\.venv\Scripts\python.exe -m pip install --upgrade pip
           .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+          # PyInstaller tidak ada di requirements.txt (hanya dipakai untuk membangun pemasang)
+          .\.venv\Scripts\python.exe -m pip install "pyinstaller>=6,<7"
+          .\.venv\Scripts\python.exe -m pip show pyinstaller
 
       - name: Pasang Inno Setup
         run: choco install innosetup -y --no-progress
@@ -77,3 +106,35 @@ jobs:
             hasil-cek.txt
           retention-days: 14
           if-no-files-found: error
+
+  rilis:
+    # Hanya untuk tag v* atau tombol Run workflow dengan centang "rilis". Selalu berupa DRAF.
+    needs: bangun
+    if: ${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.rilis) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: Simak-pemasang
+          path: unduhan
+
+      - name: Buat draf rilis
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VERSI=$(grep -oP '^VERSI = "\K[^"]+' notula/jembatan.py)
+          # Catatan rilis = bagian versi ini di CHANGELOG.md (sampai judul "## " berikutnya)
+          awk -v v="$VERSI" 'index($0, "## " v " ")==1 || $0=="## " v {f=1; next} /^## / && f {exit} f' CHANGELOG.md > catatan.md
+          test -s catatan.md || { echo "CHANGELOG.md tidak punya isi untuk $VERSI"; exit 1; }
+          EXE=$(find unduhan -name 'Simak-Setup-*.exe' | head -n 1)
+          test -n "$EXE" || { echo "Pemasang tidak ditemukan di unduhan"; exit 1; }
+          case "$EXE" in *"Simak-Setup-$VERSI.exe") ;; *) echo "Nama pemasang tidak cocok dengan versi $VERSI"; exit 1;; esac
+          ARGS=(--draft --title "Simak $VERSI" --notes-file catatan.md)
+          if [ "${GITHUB_REF_TYPE}" != "tag" ]; then ARGS+=(--target "$GITHUB_SHA"); fi
+          gh release create "v$VERSI" "${ARGS[@]}" "$EXE" "unduhan/hasil-cek.txt"
+          echo "Draf rilis v$VERSI dibuat. Buka tab Releases untuk memeriksanya, lalu Publish bila sudah siap."

@@ -1,0 +1,30 @@
+# Catatan perubahan Simak
+
+Setiap versi ditulis dengan bahasa sehari-hari dulu, lalu rincian teknis di bagian "Teknis".
+
+## 0.9.0 (10-11-2026)
+
+### Yang baru, dengan bahasa awam
+
+- **Pilihan tipe notulen jadi 10**, masing-masing dengan penjelasan "biasanya untuk apa". Di halaman rapat ada tombol "Semua tipe notulen" yang menampilkan daftar lengkapnya. Lima tipe baru: rapat pengambilan keputusan, evaluasi dan retrospektif, curah gagasan, pertemuan dengan mitra atau donatur, dan seminar atau pelatihan.
+- **Halaman baru Pengaturan > Perangkat.** Simak membaca RAM, prosesor, kartu grafis, dan sisa disk laptop Anda, lalu memberi saran. Saran tidak mengubah apa pun sebelum Anda menekan tombolnya.
+- **Catatan pemakaian AI per bulan.** Simak mencatat berapa banyak dan seberapa cepat AI bekerja, baik di laptop maupun di layanan awan. Yang dicatat hanya angka, tidak ada isi rapat. Dari sini Simak bisa menunjukkan kecepatan AI yang sebenarnya di laptop Anda.
+- **Peringatan model Gemini lama.** Kalau Anda masih memakai model Gemini yang sudah dihentikan Google, muncul kotak dengan tombol Ganti atau Biarkan. Simak tidak pernah menggantinya sendiri.
+- **Nama model bawaan layanan awan diperbarui** (Gemini, OpenAI, DeepSeek) sesuai dokumentasi resmi masing-masing.
+- **Tipe notulen donatur lebih teliti.** Dalam uji dengan AI sungguhan, angka bantuan donatur sempat hilang dan ditulis "tidak disebut". Sekarang janji yang masih bersyarat tetap dicatat, dengan label seberapa pasti.
+
+### Sebelum memasang, perhatikan
+
+- **Susunan data Anda berubah (database versi 5).** Salinan cadangan dibuat otomatis lebih dulu. Setelah itu, Simak versi lama tidak bisa membuka data ini. Kalau ingin bisa kembali ke versi lama, buat cadangan sendiri dulu: Pengaturan > Penyimpanan > Buat cadangan.
+- Pemasang belum bertanda tangan digital, jadi Windows menampilkan peringatan SmartScreen. Tekan "More info", lalu "Run anyway".
+- Data rapat Anda ada di `%LOCALAPPDATA%\Simak` dan tidak dihapus oleh pemasang.
+
+### Teknis
+
+- Database naik ke versi 5: tabel `pemakaian` (rapat yang dihapus tidak menghapus catatan pemakaian). Cadangan otomatis dibuat sebelum migrasi.
+- Modul baru: `notula/perangkat.py` (RAM, CPU, GPU, disk, dan saran) dan `notula/pemakaian.py` (pembungkus yang mencatat token dan detik tiap panggilan AI).
+- `MODEL_USANG` di `notula/layanan.py` memuat hanya model yang terbukti usang dari dokumentasi resmi (saat ini `gemini-2.5-flash`).
+- Tipe notulen berupa berkas Markdown di `konfigurasi/template/` dengan kunci keterangan baru `kategori` dan `cocok_untuk`.
+- Uji tipe notulen dengan AI sungguhan: `uji/uji_tipe_notulen.py` memakai skenario fiktif `uji/skenario_fiktif.py`.
+- Nomor versi dijaga sama di `notula/jembatan.py`, `pemasang/Simak.iss`, dan `notula/tampilan/pratinjau.js` oleh `tests/test_versi.py`.
+- Pemasang dibangun otomatis di GitHub (`.github/workflows/bangun-exe.yml`), tanpa tanda tangan digital.
