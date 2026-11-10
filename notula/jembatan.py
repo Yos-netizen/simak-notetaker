@@ -1027,7 +1027,7 @@ class Jembatan:
                 if k == "tema" and v not in TEMA:
                     return {"ok": False, "pesan": "Tema tidak dikenal."}
                 if k == "model_gemini" and not penyedia.POLA_MODEL.fullmatch(v):
-                    return {"ok": False, "pesan": "Nama model Gemini tidak valid. Salin dari AI Studio, misalnya gemini-2.5-flash."}
+                    return {"ok": False, "pesan": "Nama model Gemini tidak valid. Salin dari AI Studio, misalnya gemini-3.6-flash."}
                 bersih[k] = v
         pengaturan.simpan(bersih)
         return dict(self.ambil_pengaturan(), ok=True)
@@ -1212,7 +1212,7 @@ class Jembatan:
         if kode not in LAYANAN or kode == "gemini":
             return {"ok": False, "pesan": "Layanan tidak dikenal."}
         if not POLA_MODEL_AWAN.fullmatch(model):
-            return {"ok": False, "pesan": "Nama model tidak valid. Salin dari situs layanan, misalnya deepseek-chat."}
+            return {"ok": False, "pesan": "Nama model tidak valid. Salin dari situs layanan, misalnya deepseek-flash."}
         daftar = dict(pengaturan.baca().get("model_layanan") or {})
         daftar[kode] = model
         pengaturan.simpan({"model_layanan": daftar})

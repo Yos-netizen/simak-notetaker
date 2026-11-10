@@ -19,10 +19,10 @@
   var kamus = [{ benar: 'PRK', arti: 'Pekan Raya Komunitas', salah: 'pe er ka' }, { benar: 'Dania', arti: '', salah: '' }];
 
   var DAFTAR_LAYANAN = [
-    ['gemini', 'Gemini (Google)', 'aistudio.google.com/apikey', 'Ada jalur gratis dengan batas harian.', 'gemini-2.5-flash', 'Pada jalur gratis Google AI Studio, isi yang dikirim bisa dipakai Google untuk meningkatkan produknya.'],
-    ['openai', 'OpenAI', 'platform.openai.com/api-keys', 'Berbayar sesuai pemakaian.', 'gpt-4o-mini', ''],
+    ['gemini', 'Gemini (Google)', 'aistudio.google.com/apikey', 'Ada jalur gratis dengan batas harian.', 'gemini-3.6-flash', 'Pada jalur gratis Google AI Studio, isi yang dikirim bisa dipakai Google untuk meningkatkan produknya.'],
+    ['openai', 'OpenAI', 'platform.openai.com/api-keys', 'Berbayar sesuai pemakaian.', 'gpt-6.1-terra', ''],
     ['claude', 'Claude (Anthropic)', 'console.anthropic.com/settings/keys', 'Berbayar sesuai pemakaian.', 'claude-haiku-5-5', ''],
-    ['deepseek', 'DeepSeek', 'platform.deepseek.com/api_keys', 'Berbayar, umumnya murah.', 'deepseek-chat', 'Server DeepSeek berada di Tiongkok.'],
+    ['deepseek', 'DeepSeek', 'platform.deepseek.com/api_keys', 'Berbayar, umumnya murah.', 'deepseek-flash', 'Server DeepSeek berada di Tiongkok.'],
     ['qwen', 'Qwen (Alibaba Cloud)', 'modelstudio.console.alibabacloud.com', 'Berbayar; akun baru kadang dapat kuota gratis.', 'qwen-plus', 'Alibaba Cloud memproses data di luar Indonesia.'],
     ['openrouter', 'OpenRouter', 'openrouter.ai/keys', 'Satu kunci untuk banyak model, bayar sesuai pemakaian.', 'deepseek/deepseek-chat', 'OpenRouter meneruskan isi rapat ke penyedia model yang Anda pilih.'],
     ['groq', 'Groq', 'console.groq.com/keys', 'Ada jalur gratis dengan batas.', 'llama-3.3-70b-versatile', ''],
@@ -47,7 +47,7 @@
 
   function isiPengaturan() {
     atur.nama_pemilik = pemilik;
-    return { ok: true, nilai: Object.assign({ model_gemini: 'gemini-2.5-flash', ukuran_huruf: 'normal', kepadatan: 'nyaman', warna_aksen: 'oranye', lebar_transkrip: 'normal', gaya: 'bersih', kurangi_efek: false }, atur), awan: statusAwan(), kamus: kamus.slice(), folder_rekaman: 'data\\rekaman',
+    return { ok: true, nilai: Object.assign({ model_gemini: 'gemini-3.6-flash', ukuran_huruf: 'normal', kepadatan: 'nyaman', warna_aksen: 'oranye', lebar_transkrip: 'normal', gaya: 'bersih', kurangi_efek: false }, atur), awan: statusAwan(), kamus: kamus.slice(), folder_rekaman: 'data\\rekaman',
       disk: diskPenuh ? { gb: 1.2, jam_rekam: 0, kurang: true } : { gb: 182.4, jam_rekam: 130, kurang: false },
       penyimpanan: { audio: audioLamaDibuang ? [] : [{ rapat_id: 1, judul: 'Persiapan PRK', tanggal: '23 Okt 2026', mb: 167.3 }],
         audio_mb: audioLamaDibuang ? 0 : 167.3, cadangan: { jumlah: 2, mb: 0.1, lebih: 0 }, sementara: { jumlah: sementaraMB ? 6 : 0, mb: sementaraMB } },
@@ -159,7 +159,7 @@
 
   var tanpaAudio = {};
   var baruSet = { 1: true };  // rapat 1 baru selesai dan belum dibuka: titik hijau di daftar
-  var catatanAwan = { 1: 'Gemini gagal (Kuota harian jalur gratis Gemini habis (20 permintaan per hari untuk gemini-2.5-flash). Coba lagi sekitar 17 jam 47 menit lagi.). Dipakai AI di laptop.' };
+  var catatanAwan = { 1: 'Gemini gagal (Kuota harian jalur gratis Gemini habis (20 permintaan per hari untuk gemini-3.6-flash). Coba lagi sekitar 17 jam 47 menit lagi.). Dipakai AI di laptop.' };
 
   function rapat(id) {
     var r = RAPAT.filter(function (x) { return x.id === id; })[0];

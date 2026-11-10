@@ -22,7 +22,7 @@ BAWAAN = {
     "sambutan_selesai": False,  # sambutan pertama kali hanya tampil sekali
     "skala_tampilan": 1.0,  # Ctrl + dan Ctrl - di Simak; 0,75 sampai 1,5
     "penyedia": "lokal",  # lokal (Ollama) atau gemini (awan, dengan cadangan Ollama); lihat penyedia.py
-    "model_gemini": "gemini-2.5-flash",
+    "model_gemini": "gemini-3.6-flash",
     "transkrip_awan": "",  # kode layanan untuk transkrip suara lewat awan (groq, openai), kosong = di laptop
     "awan_suara_setuju": [],  # layanan yang sudah disetujui menerima rekaman suara
     "model_suara": {},  # nama model transkrip per layanan

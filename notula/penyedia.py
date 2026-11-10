@@ -22,7 +22,7 @@ from notula.layanan import LAYANAN, AIAnthropic, AIOpenAI, alamat_layanan, model
 
 HOST_GEMINI = "generativelanguage.googleapis.com"
 ALAMAT_GEMINI = "https://" + HOST_GEMINI
-MODEL_GEMINI_BAWAAN = "gemini-2.5-flash"
+MODEL_GEMINI_BAWAAN = "gemini-3.6-flash"
 NAMA_KUNCI_GEMINI = "gemini"
 KODE_SEMENTARA = (429, 500, 502, 503, 504)
 POLA_JEDA = re.compile(r"retry in (?:(\d+)h)?(?:(\d+)m)?(?:([\d.]+)s)?")
