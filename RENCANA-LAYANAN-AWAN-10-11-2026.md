@@ -1,6 +1,6 @@
 # Rencana Layanan Awan (10-11-2026)
 
-Status: **usulan, belum ada kode**. Menunggu pilihan pemilik di bagian "Urutan yang disarankan".
+Status (10-11-2026): **B1 dan B5 sudah dikerjakan**, ditambah halaman Perangkat (baca laptop dan beri saran). Bagian A (Qwen) ditunda karena pemilik belum memakai Qwen. Sisanya masih usulan.
 
 Tanda keyakinan: [Certain] terbukti dari kode atau dokumentasi resmi, [Likely] kesimpulan kuat, [Guessing] tebakan karena belum ada data pemakaian.
 
@@ -40,7 +40,7 @@ Risiko dan batas:
 
 Ukuran: **dampak** untuk pemakai, **biaya** pengerjaan. Semuanya mengikuti aturan proyek: tanpa kunci atau isi rapat di log, rapat Rahasia tidak ke awan, tidak mengubah pengaturan pemakai tanpa persetujuan.
 
-### B1. Peringatan model usang, dengan pilihan ganti (dampak tinggi, biaya kecil)
+### B1. Peringatan model usang, dengan pilihan ganti (SELESAI)
 Masalah nyata hari ini: pemakai yang sudah menyimpan `gemini-2.5-flash` tetap memakainya, dan Google mengalihkannya diam-diam pada 1 Des 2026. [Certain]
 - Tabel `MODEL_USANG` di kode: `{"gemini-2.5-flash": "gemini-3.6-flash", ...}`.
 - Di Pengaturan, bila model tersimpan ada di tabel, tampil spanduk "Model ini sudah usang. Ganti ke X?" dengan tombol Ganti dan Biarkan.
@@ -65,7 +65,7 @@ Sekarang pemakai harus menyalin nama model dari situs. Nama model cepat berubah 
 - Contoh: OpenAI `gpt-6-luna` untuk ringan, `gpt-6.1-terra` untuk utama.
 - [Guessing] Penghematan nyata tergantung porsi token tiap tugas. Ukur dulu dari `statistik` token yang sudah dicatat, jangan menebak.
 
-### B5. Catatan pemakaian token per layanan (dampak sedang, biaya kecil)
+### B5. Catatan pemakaian token per layanan (SELESAI, tanpa kolom harga)
 - `statistik` sudah memuat `token_masuk` dan `token_keluar` per panggilan. Simpan per rapat dan tampilkan total per bulan per layanan.
 - Tanpa harga bawaan di kode (harga berubah). Harga per juta token diisi pemakai bila mau melihat perkiraan biaya.
 - Isi: hanya angka, tidak ada teks rapat. Perlu migrasi database (versi 5) dengan cadangan otomatis seperti yang sudah ada.

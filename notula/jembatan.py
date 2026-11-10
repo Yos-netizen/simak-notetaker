@@ -11,6 +11,7 @@ method dari thread mana pun, setiap panggilan membuka koneksi database sendiri.
 import base64
 import difflib
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -19,18 +20,19 @@ import threading
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from notula import ai_lokal, unduh, ekspor, glosarium, impor, lokasi, pengaturan, penyedia, putar
+from notula import ai_lokal, perangkat, unduh, ekspor, glosarium, impor, lokasi, pengaturan, penyedia, putar
 from notula import kunci as brankas
 from notula.antrean import AKTIF, NAMA_LANGKAH, persen
 from notula import data_pindah, notulen_lengkap, transkrip_awan
 from notula.transkrip_awan import SUARA
-from notula.layanan import LAYANAN, POLA_MODEL_AWAN, alamat_layanan, alamat_lainnya_valid, model_layanan, nama_layanan
+from notula.layanan import (LAYANAN, POLA_MODEL_AWAN, alamat_layanan, alamat_lainnya_valid, model_layanan,
+                            model_usang, nama_layanan)
 from notula.glosarium import tambah_istilah
 from notula.notulen import susun_paket
 from notula.perekam import NAMA_SISTEM, file_audio, perbaiki_wav
 from notula.penyimpanan import STATUS_DIREKAM, STATUS_DITRANSKRIP, STATUS_MEREKAM, Penyimpanan, ke_recycle_bin
 from notula.template import ALIAS, ambil_template, daftar_template
-from notula.transkripsi import jam, teks_berlabel
+from notula.transkripsi import jam, jumlah_thread, teks_berlabel
 
 NAMA_APLIKASI = "Simak"
 VERSI = "0.8.3"
@@ -984,6 +986,23 @@ class Jembatan:
         bebas = shutil.disk_usage(Path(self._folder_rekaman).anchor or ".").free / 1e9
         return {"gb": round(bebas, 1), "jam_rekam": int(bebas / GB_PER_JAM_REKAM), "kurang": bebas < GB_PER_JAM_REKAM}
 
+    def info_perangkat(self, bulan=None):
+        """Halaman Perangkat: spesifikasi laptop, saran pengaturan, kecepatan nyata AI laptop, dan pemakaian AI bulan ini.
+        Hanya membaca; tidak ada yang dikirim keluar dan tidak ada pengaturan yang diubah."""
+        if bulan is not None and not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", str(bulan)):
+            bulan = None
+        if getattr(self, "_gpu", None) is None:  # pembacaan GPU memanggil program luar: cukup sekali per sesi
+            self._gpu = perangkat.baca_gpu()
+        spek = perangkat.baca_perangkat(Path(self._folder_rekaman).anchor or ".", gpu=lambda: self._gpu)
+        simpan = self._buka()
+        try:
+            kecepatan, pakai = simpan.kecepatan_lokal(), simpan.ringkas_pemakaian(bulan)
+        finally:
+            simpan.tutup()
+        atur = pengaturan.baca()
+        return {"ok": True, "spek": spek, "kecepatan_lokal": kecepatan, "thread_whisper": jumlah_thread(), "pemakaian": pakai,
+                "saran": perangkat.buat_saran(spek, atur.get("model_ai"), kecepatan, atur)}
+
     def ambil_pengaturan(self):
         """Isi halaman Pengaturan: nilai sekarang, pilihan yang tersedia, dan kamus istilah."""
         atur = pengaturan.baca()
@@ -1147,6 +1166,7 @@ class Jembatan:
                 "model": model_layanan(kode, atur), "model_bawaan": d["model"], "ada_kunci": self._ada_kunci(kode),
                 "dipilih": dipilih == kode, "disetujui": penyedia.disetujui(kode, atur),
                 "alamat": (atur.get("alamat_lainnya") or "") if kode == "lainnya" else "",
+                "model_usang": model_usang(kode, atur),
             })
         return {"penyedia": dipilih, "nama_penyedia": nama_layanan(dipilih) if dipilih in LAYANAN else "AI di laptop",
                 "ada_kunci": dipilih in LAYANAN and self._ada_kunci(dipilih),
@@ -1216,6 +1236,27 @@ class Jembatan:
         daftar = dict(pengaturan.baca().get("model_layanan") or {})
         daftar[kode] = model
         pengaturan.simpan({"model_layanan": daftar})
+        return dict(self.status_awan(), ok=True)
+
+    def ganti_model_usang(self, kode):
+        """Ganti model usang dengan penggantinya, hanya setelah pemakai menekan Ganti di spanduk."""
+        usang = model_usang(kode)
+        if usang is None:
+            return {"ok": False, "pesan": "Model ini tidak perlu diganti."}
+        if kode == "gemini":
+            pengaturan.simpan({"model_gemini": usang["pengganti"]})
+        else:
+            daftar = dict(pengaturan.baca().get("model_layanan") or {})
+            daftar[kode] = usang["pengganti"]
+            pengaturan.simpan({"model_layanan": daftar})
+        return dict(self.status_awan(), ok=True)
+
+    def abaikan_model_usang(self, kode):
+        """Pemakai memilih Biarkan: spanduk untuk model ini tidak muncul lagi (tetap bisa diganti manual)."""
+        usang = model_usang(kode)
+        if usang is not None:
+            diabaikan = sorted(set(pengaturan.baca().get("model_usang_diabaikan") or []) | {f"{kode}:{usang['model']}"})
+            pengaturan.simpan({"model_usang_diabaikan": diabaikan})
         return dict(self.status_awan(), ok=True)
 
     def atur_alamat_lainnya(self, alamat):

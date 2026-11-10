@@ -29,6 +29,7 @@ BAWAAN = {
     "awan_setuju": [],  # kode layanan awan yang sudah disetujui peringatan privasinya
     "model_layanan": {},  # nama model per layanan awan selain Gemini
     "alamat_lainnya": "",  # alamat https untuk layanan lain yang kompatibel OpenAI
+    "model_usang_diabaikan": [],  # 'kode:model' yang pemakainya memilih Biarkan di spanduk model usang
     "awan_dikonfirmasi": False,  # sudah menyetujui peringatan bahwa isi rapat dikirim ke Google
     "tema": "ikut",  # terang, gelap, atau ikut (mengikuti mode Windows)
 }

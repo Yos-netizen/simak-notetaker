@@ -29,12 +29,13 @@
     ['mistral', 'Mistral', 'console.mistral.ai/api-keys', 'Berbayar; ada jalur gratis terbatas.', 'mistral-small-latest', ''],
     ['lainnya', 'Layanan lain (kompatibel OpenAI)', '', 'Isi alamat dan nama model dari layanan Anda.', '', '']
   ];
-  var awan = { kunci: {}, penyedia: 'lokal', setuju: {}, model: {}, alamat: '', suara: 'lokal', suaraSetuju: {}, modelSuara: {} };
+  var awan = { kunci: {}, penyedia: 'lokal', setuju: {}, model: /pratinjau=modelusang/.test(location.search) ? { gemini: 'gemini-2.5-flash' } : {}, diabaikan: false, alamat: '', suara: 'lokal', suaraSetuju: {}, modelSuara: {} };
   var SUARA = [['groq', 'Groq', 'whisper-large-v3-turbo'], ['openai', 'OpenAI', 'whisper-1']];
   function statusAwan() {
     var layanan = DAFTAR_LAYANAN.map(function (d) {
       return { kode: d[0], nama: d[1], situs: d[2], harga: d[3], model: awan.model[d[0]] || d[4], model_bawaan: d[4], catatan: d[5],
-        ada_kunci: !!awan.kunci[d[0]], dipilih: awan.penyedia === d[0], disetujui: !!awan.setuju[d[0]], alamat: d[0] === 'lainnya' ? awan.alamat : '' };
+        ada_kunci: !!awan.kunci[d[0]], dipilih: awan.penyedia === d[0], disetujui: !!awan.setuju[d[0]], alamat: d[0] === 'lainnya' ? awan.alamat : '',
+        model_usang: d[0] === 'gemini' && awan.model.gemini === 'gemini-2.5-flash' && !awan.diabaikan ? { model: 'gemini-2.5-flash', pengganti: 'gemini-3.6-flash', alasan: 'Google menghentikan model ini. Mulai 1 Desember 2026 permintaan dialihkan otomatis ke gemini-3.5-flash-lite.' } : null };
     });
     var dipilih = layanan.filter(function (x) { return x.kode === awan.penyedia; })[0];
     return { penyedia: awan.penyedia, nama_penyedia: dipilih ? dipilih.nama : 'AI di laptop', ada_kunci: !!(dipilih && dipilih.ada_kunci),
@@ -337,6 +338,16 @@
       return janji([{ rapat_id: 1, jumlah: cocok.length, waktu: jam(cocok[0][0]), cuplikan: cocok[0][2] }]);
     },
     status_awan: function () { return janji(statusAwan()); },
+    ganti_model_usang: function (kode) { awan.model[kode] = 'gemini-3.6-flash'; return janji(Object.assign({ ok: true }, statusAwan())); },
+    abaikan_model_usang: function () { awan.diabaikan = true; return janji(Object.assign({ ok: true }, statusAwan())); },
+    info_perangkat: function () {
+      return janji({ ok: true, kecepatan_lokal: 11.4, thread_whisper: 4,
+        spek: { sistem: 'Windows 11', cpu: 'Prosesor Contoh', cpu_logis: 8, ram_gb: 16, ram_tersedia_gb: 7.2, gpu: [{ nama: 'Grafis Terpadu Contoh', vram_gb: null }], disk_bebas_gb: 182.4 },
+        saran: [{ kode: 'mode_cepat', tingkat: 'saran', judul: 'Aktifkan mode cepat untuk transkrip', isi: 'RAM laptop ini terbatas. Mode cepat sekitar 30% lebih cepat dengan sekitar satu kata lebih banyak salah per seratus kata.', atur: { mode_cepat: true } },
+          { kode: 'ai_cepat', tingkat: 'info', judul: 'AI laptop cukup cepat: 11,4 token per detik', isi: 'Satu ringkasan sekitar satu menit.' }],
+        pemakaian: [{ sumber: 'lokal', layanan: 'lokal', model: 'qwen3.5:4b', panggilan: 12, token_masuk: 61200, token_keluar: 8400, detik: 740, token_per_detik: 11.4 },
+          { sumber: 'awan', layanan: 'gemini', model: 'gemini-3.6-flash', panggilan: 3, token_masuk: 18100, token_keluar: 2100, detik: 38, token_per_detik: 55.3 }] });
+    },
     tandai_dilihat: function (id) { delete baruSet[id]; return janji(true); },
     tutup_catatan_awan: function (id) { delete catatanAwan[id]; return janji(true); },
     ambil_pengaturan: function () { return janji(isiPengaturan()); },

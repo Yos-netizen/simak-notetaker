@@ -496,7 +496,7 @@
 
   // Halaman Pengaturan: panel kiri berubah menjadi daftar bagian, klik Simak untuk kembali
 
-  var BAGIAN_ATUR = [['umum', 'Umum'], ['tampilan', 'Tampilan'], ['rekam', 'Merekam'], ['ai', 'AI dan transkrip'],
+  var BAGIAN_ATUR = [['umum', 'Umum'], ['tampilan', 'Tampilan'], ['rekam', 'Merekam'], ['ai', 'AI dan transkrip'], ['perangkat', 'Perangkat'],
     ['kamus', 'Kamus istilah'], ['simpan', 'Penyimpanan']];
 
   function gambarSidebarAtur(el) {
@@ -626,6 +626,8 @@
         '<span class="keterangan">Model AI dimuat ke RAM dan GPU saat dipakai dan dibuang sendiri setelah 20 menit. Tekan ini bila laptop perlu dilegakan sekarang.</span></div>' +
         '<label class="label-isian" for="atur-model_whisper">Model transkrip (Whisper)</label>' + pilihan('model_whisper', a.pilihan.model_whisper, n.model_whisper) +
         saklar('mode_cepat', 'Mode cepat untuk transkrip', 'Sekitar 30% lebih cepat, tetapi sekitar satu kata lebih banyak salah dengar per seratus kata. Cocok untuk rapat biasa.', n.mode_cepat) + gambarSuara(a) + gambarPenyedia(a);
+    } else if (bagian === 'perangkat') {
+      isi = gambarPerangkat();
     } else if (bagian === 'kamus') {
       isi = gambarKamus(a);
     } else {
@@ -667,6 +669,47 @@
         '<button type="button" class="tombol-garis kecil" data-aksi="pilihCadangan">Pilih berkas...</button></div>' +
       '<div class="baris-kelola"><div><b>Pindahkan rapat dari data lama</b><span class="keterangan">Menyalin rapat dari <code>notula.db</code> lama (misalnya dari versi Python, folder <code>data</code>), termasuk rekaman suaranya. Data lama tidak diubah.</span></div>' +
         '<button type="button" class="tombol-garis kecil" data-aksi="pilihDataLama">Pilih notula.db...</button></div></div>';
+  }
+
+  // Perangkat: spesifikasi laptop, saran, dan pemakaian AI. Hanya membaca; saran baru diterapkan bila pemakai menekan tombolnya.
+  var TINGKAT_SARAN = { peringatan: 'Perlu perhatian', saran: 'Saran', info: 'Info' };
+
+  function teksAngka(x) { return String(x).replace('.', ','); }
+
+  function muatPerangkat() {
+    keadaan.perangkat = null;
+    api.info_perangkat().then(function (h) {
+      keadaan.perangkat = h;
+      if (keadaan.layar === 'pengaturan' && keadaan.bagianAtur === 'perangkat') gambarUtama();
+    });
+  }
+
+  function gambarPerangkat() {
+    var p = keadaan.perangkat;
+    if (!p) return '<div class="memuat">Membaca perangkat…</div>';
+    var s = p.spek;
+    var gpu = s.gpu.length ? s.gpu.map(function (g) { return aman(g.nama) + (g.vram_gb ? ' (' + teksAngka(g.vram_gb) + ' GB)' : ''); }).join(', ') : 'Tidak terdeteksi';
+    function baris(nama, nilai) { return '<div class="baris-kelola"><div><b>' + nama + '</b></div><span class="keterangan">' + nilai + '</span></div>'; }
+    var spek = baris('Sistem', aman(s.sistem)) + baris('Prosesor', (s.cpu_logis ? s.cpu_logis + ' inti logis' : 'Tidak terbaca') + (s.cpu ? ', ' + aman(s.cpu) : '')) +
+      baris('RAM', s.ram_gb ? teksAngka(s.ram_gb) + ' GB (kosong sekarang ' + teksAngka(s.ram_tersedia_gb) + ' GB)' : 'Tidak terbaca') +
+      baris('GPU', gpu) + baris('Sisa disk', s.disk_bebas_gb != null ? teksAngka(s.disk_bebas_gb) + ' GB' : 'Tidak terbaca') +
+      baris('Transkrip (Whisper)', p.thread_whisper + ' thread, diatur otomatis dari jumlah inti') +
+      baris('Kecepatan AI di laptop', p.kecepatan_lokal ? teksAngka(p.kecepatan_lokal) + ' token per detik (diukur dari ringkasan terakhir)' : 'Belum terukur. Muncul setelah tiga ringkasan.');
+    var saran = p.saran.length ? p.saran.map(function (x, i) {
+      return '<div class="baris-kelola"><div><b>' + TINGKAT_SARAN[x.tingkat] + ': ' + aman(x.judul) + '</b><span class="keterangan">' + aman(x.isi) + '</span></div>' +
+        (x.atur ? '<button type="button" class="tombol-garis kecil" data-aksi="terapkanSaran" data-i="' + i + '">Aktifkan</button>' : '') + '</div>';
+    }).join('') : '<span class="keterangan">Tidak ada saran.</span>';
+    var pakai = p.pemakaian.length ? p.pemakaian.map(function (u) {
+      var nama = u.sumber === 'awan' ? aman(u.layanan) + ' (awan)' : 'AI di laptop';
+      return '<div class="baris-kelola"><div><b>' + nama + ': ' + aman(u.model) + '</b><span class="keterangan">' + u.panggilan + ' panggilan, ' +
+        u.token_masuk.toLocaleString('id-ID') + ' token masuk, ' + u.token_keluar.toLocaleString('id-ID') + ' token keluar' +
+        (u.token_per_detik ? ', ' + teksAngka(u.token_per_detik) + ' token per detik' : '') + '</span></div></div>';
+    }).join('') : '<span class="keterangan">Belum ada pemakaian bulan ini.</span>';
+    return '<p class="keterangan">Hanya dibaca di laptop ini. Tidak ada yang dikirim ke internet dan tidak ada pengaturan yang berubah sendiri. Saran adalah aturan praktis, bukan keharusan.</p>' +
+      '<div class="blok-penyedia"><h3>Laptop ini</h3>' + spek + '</div>' +
+      '<div class="blok-penyedia"><h3>Saran untuk laptop ini</h3>' + saran + '</div>' +
+      '<div class="blok-penyedia"><h3>Pemakaian AI bulan ini</h3>' + pakai +
+      '<span class="keterangan">Hanya angka dan nama model, tanpa isi rapat. Harga berbeda tiap layanan, cek di situs layanan.</span></div>';
   }
 
   function periksaAudioLama() {
@@ -754,6 +797,12 @@
         ' value="' + aman(d.model) + '"><span class="keterangan">Bawaan: ' + aman(d.model_bawaan || 'isi sendiri') +
         '. Bila ditolak, salin nama model terbaru dari situs layanan.</span>'
       : '';
+    var usang = d.model_usang
+      ? '<div class="peringatan"><b>Model ' + aman(d.model_usang.model) + ' sudah usang.</b> ' + aman(d.model_usang.alasan) +
+        ' Disarankan <b>' + aman(d.model_usang.pengganti) + '</b>. Tidak diganti sebelum Anda memilih.' +
+        '<div class="baris-tombol"><button type="button" class="tombol-utama kecil" data-aksi="gantiModelUsang" data-kode="' + kode + '">Ganti ke ' + aman(d.model_usang.pengganti) + '</button>' +
+        '<button type="button" class="tombol-garis kecil" data-aksi="abaikanModelUsang" data-kode="' + kode + '">Biarkan</button></div></div>'
+      : '';
     var bawah = d.ada_kunci
       ? '<div class="baris-tombol"><button type="button" class="tombol-garis" data-aksi="ujiKoneksi" data-kode="' + kode + '">Uji koneksi</button>' +
         (dipakai === kode ? '<span class="lencana lulus">' + ikon.centang + 'Sedang dipakai</span>'
@@ -761,7 +810,7 @@
       : '';
     return '<div class="panel-layanan"><b>' + aman(d.nama) + '</b><span class="keterangan">' + aman(d.harga) + '</span>' +
       '<ol class="langkah-layanan">' + langkah1 + '<li>Tempel kunci di bawah, tekan <b>Simpan</b>.</li>' +
-      '<li>Tekan <b>Pakai ' + nama + '</b>. Peringatan privasi muncul sekali.</li></ol>' + alamat + kunci + model + bawah + '</div>';
+      '<li>Tekan <b>Pakai ' + nama + '</b>. Peringatan privasi muncul sekali.</li></ol>' + alamat + kunci + model + usang + bawah + '</div>';
   }
 
   function segarkanAtur(pesan) {
@@ -1936,6 +1985,7 @@
       gambar();
       api.ambil_pengaturan().then(function (a) { keadaan.atur = a; catatAwan(a); gambarUtama(); });
       if (keadaan.bagianAtur === 'simpan') periksaAudioLama();
+      if (keadaan.bagianAtur === 'perangkat') muatPerangkat();
     },
     keluarPengaturan: function () {
       keadaan.layar = keadaan.layarSebelum && keadaan.layarSebelum !== 'pengaturan' ? keadaan.layarSebelum : 'beranda';
@@ -1947,6 +1997,24 @@
       keadaan.ubahIstilah = null;
       gambar();
       if (keadaan.bagianAtur === 'simpan') periksaAudioLama();
+      if (keadaan.bagianAtur === 'perangkat') muatPerangkat();
+    },
+    terapkanSaran: function (el) {
+      var x = keadaan.perangkat && keadaan.perangkat.saran[Number(el.dataset.i)];
+      if (!x || !x.atur) return;
+      el.disabled = true;
+      api.simpan_pengaturan(x.atur).then(function (h) {
+        if (terimaPengaturan(h, 'Pengaturan diubah: ' + x.judul + '.')) muatPerangkat();
+      });
+    },
+    gantiModelUsang: function (el) {
+      api.ganti_model_usang(el.dataset.kode).then(function (h) {
+        if (!h.ok) { beriTahu(h.pesan); return; }
+        return segarkanAtur('Model diganti.');
+      });
+    },
+    abaikanModelUsang: function (el) {
+      api.abaikan_model_usang(el.dataset.kode).then(function () { return segarkanAtur('Model dibiarkan. Spanduk ini tidak muncul lagi.'); });
     },
     bersihkanSementara: function (el) {
       el.disabled = true;

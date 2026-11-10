@@ -49,6 +49,28 @@ LAYANAN = {
 }
 
 
+# Model yang sudah dihentikan layanannya: {kode: {model_lama: (pengganti, alasan)}}. Hanya yang terbukti dari dokumentasi
+# resmi layanan (dicek 10-11-2026). Simak tidak mengganti sendiri: Pengaturan menampilkan spanduk, pemakai yang memutuskan.
+MODEL_USANG = {
+    "gemini": {
+        "gemini-2.5-flash": ("gemini-3.6-flash",
+                             "Google menghentikan model ini. Mulai 1 Desember 2026 permintaan dialihkan otomatis ke gemini-3.5-flash-lite."),
+    },
+}
+
+
+def model_usang(kode, atur=None):
+    """Keterangan bila model yang dipakai sudah usang dan pemakai belum memilih Biarkan; selain itu None."""
+    atur = atur or pengaturan.baca()
+    if kode not in LAYANAN:
+        return None
+    pakai = model_layanan(kode, atur)
+    info = MODEL_USANG.get(kode, {}).get(pakai)
+    if info is None or f"{kode}:{pakai}" in (atur.get("model_usang_diabaikan") or []):
+        return None
+    return {"model": pakai, "pengganti": info[0], "alasan": info[1]}
+
+
 def nama_layanan(kode):
     return LAYANAN.get(kode, {}).get("nama", "Layanan awan")
 
