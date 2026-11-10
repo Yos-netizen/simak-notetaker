@@ -1,0 +1,8 @@
+# Contoh kamus istilah Simak. Salin menjadi glosarium.txt (di folder konfigurasi) lalu isi sendiri.
+# Satu istilah per baris, format:
+#   Penulisan benar | arti (boleh dikosongkan) | salah dengar yang pernah muncul, dipisah koma
+# Baris yang diawali tanda # diabaikan.
+#
+# Contoh (isi bukan data nyata):
+Contoh Singkatan | arti singkatan ini | contoh salah dengar, contoh lain
+Nama Lembaga Contoh | | nama lembaga salah dengar

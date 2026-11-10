@@ -1,0 +1,54 @@
+# Riwayat git lama (disimpan di luar repo baru, jangan pernah diunggah)
+.git_lama/
+
+# Lingkungan Python dan cache
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Data pribadi pengguna: rekaman, rapat, database, kamus pribadi (dipatok ke akar supaya notula/data/ tidak ikut terabaikan)
+/rekaman/
+/data/
+*.db
+*.sqlite
+*.wav
+*.mp3
+*.m4a
+*.mp4
+*.ogg
+konfigurasi/glosarium.txt
+*.log
+*.bak
+
+# Teks kunci uji (dikeluarkan dulu sampai asal-usulnya dipastikan)
+uji/kunci/
+
+# Model AI berukuran besar
+/models/
+
+# Rahasia
+.env
+.env.*
+*.key
+*.pem
+secrets.*
+credentials.*
+
+# Hasil build dan pemasang percobaan
+/pemasang/hasil/
+/pemasang/kerja/
+/pemasang/keluar/
+/pemasang/diag/
+/pemasang/diag_*.iss
+*.exe
+*.zip
+
+# Catatan kerja pribadi (berkas asli tetap ada di laptop; versi bersih: CATATAN-PROGRES-RINGKAS.md)
+CATATAN-PROGRES.md
+
+# Alat lokal
+.impeccable/
+.claude/
+.vscode/
+.idea/

@@ -1,0 +1,247 @@
+"""Transkrip lewat layanan awan (Groq, OpenAI) dengan cadangan Whisper di laptop.
+
+Aturan keamanan (dikunci di sini dan di antrean, bukan di tampilan):
+- Yang dikirim adalah rekaman suara, jadi persetujuannya terpisah dari persetujuan ringkasan (`awan_suara_setuju`).
+- Awan dipakai hanya bila dipilih, disetujui untuk layanan itu, dan kunci ada. Rapat Rahasia tidak pernah dikirim (`hanya_lokal`).
+- Awan gagal berarti transkrip dibuat di laptop; kebalikannya tidak pernah terjadi.
+- Alamat dikunci per layanan (layanan.py); kunci dikirim lewat header dan dibersihkan dari pesan galat.
+- Pemisahan pembicara tetap di laptop. Bagian jalur yang hening tidak dikirim.
+"""
+
+import json
+import re
+import tempfile
+import time
+import urllib.error
+import urllib.request
+import uuid
+from pathlib import Path
+from urllib.parse import urlparse
+
+import av
+import numpy as np
+
+from notula import kunci as brankas
+from notula import pengaturan
+from notula.ai_lokal import HOST_LOKAL, AITidakTersedia, Dibatalkan
+from notula.layanan import KODE_SEMENTARA, LAYANAN, alamat_layanan, nama_layanan
+from notula.penyimpanan import Segmen
+from notula.transkripsi import Transkriptor
+
+SUARA = ("groq", "openai")  # layanan yang punya endpoint transkripsi berbentuk OpenAI
+DETIK_POTONG = 600  # satu berkas paling lama 10 menit, jauh di bawah batas ukuran berkas layanan
+AMBANG_HENING = 0.01  # puncak suara di bawah ini berarti potongan tidak berisi ucapan
+KBPS = 32
+LAJU = 48000
+POLA_MODEL_SUARA = re.compile(r"[A-Za-z0-9._\-]{3,60}")
+
+
+def model_suara(kode, atur=None):
+    atur = atur or pengaturan.baca()
+    return (atur.get("model_suara") or {}).get(kode) or LAYANAN[kode]["suara_model"]
+
+
+def suara_boleh(atur=None):
+    """Transkrip awan dipakai hanya bila dipilih, disetujui untuk audio, dan kunci ada."""
+    atur = atur or pengaturan.baca()
+    kode = atur.get("transkrip_awan")
+    if kode not in SUARA or kode not in (atur.get("awan_suara_setuju") or []) or alamat_layanan(kode, atur) is None:
+        return False
+    try:
+        return brankas.ada(kode)
+    except OSError:
+        return False
+
+
+class _Potongan:
+    """Satu berkas Opus mono yang sedang ditulis."""
+
+    def __init__(self, path):
+        self.path = Path(path)
+        self.keluar = av.open(str(self.path), "w", format="ogg")
+        self.st = self.keluar.add_stream("libopus", rate=LAJU)
+        self.st.layout = "mono"
+        self.st.bit_rate = KBPS * 1000
+        self.pengubah = av.AudioResampler(format=self.st.codec_context.format.name, layout="mono", rate=LAJU)
+        self.sampel = 0
+        self.puncak = 0.0
+
+    def tulis(self, frame):
+        data = frame.to_ndarray()
+        skala = 32768.0 if data.dtype.kind in "iu" else 1.0
+        self.puncak = max(self.puncak, float(np.abs(data).max()) / skala if data.size else 0.0)
+        for f in self.pengubah.resample(frame):
+            self.sampel += f.samples
+            for paket in self.st.encode(f):
+                self.keluar.mux(paket)
+
+    def tutup(self):
+        for f in self.pengubah.resample(None):
+            self.sampel += f.samples
+            for paket in self.st.encode(f):
+                self.keluar.mux(paket)
+        for paket in self.st.encode(None):
+            self.keluar.mux(paket)
+        self.keluar.close()
+
+
+def potong_audio(wav, folder, detik=DETIK_POTONG):
+    """Pecah audio menjadi potongan Opus mono. Hasil: [(path, mulai_detik, durasi_detik, ada_suara)]."""
+    folder = Path(folder)
+    hasil, nomor, mulai = [], 0, 0.0
+    saat = _Potongan(folder / "p000.ogg")
+    with av.open(str(wav)) as masuk:
+        for frame in masuk.decode(audio=0):
+            saat.tulis(frame)
+            if saat.sampel >= detik * LAJU:
+                saat.tutup()
+                hasil.append((saat.path, mulai, saat.sampel / LAJU, saat.puncak >= AMBANG_HENING))
+                mulai += saat.sampel / LAJU
+                nomor += 1
+                saat = _Potongan(folder / f"p{nomor:03d}.ogg")
+    saat.tutup()
+    if saat.sampel:
+        hasil.append((saat.path, mulai, saat.sampel / LAJU, saat.puncak >= AMBANG_HENING))
+    return hasil
+
+
+def _multipart(medan, nama_berkas, isi):
+    batas = uuid.uuid4().hex
+    badan = b""
+    for k, v in medan:
+        badan += f'--{batas}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode()
+    badan += (f'--{batas}\r\nContent-Disposition: form-data; name="file"; filename="{nama_berkas}"\r\n'
+              f"Content-Type: audio/ogg\r\n\r\n").encode() + isi + f"\r\n--{batas}--\r\n".encode()
+    return badan, f"multipart/form-data; boundary={batas}"
+
+
+class TranskriptorAwan(Transkriptor):
+    """Transkrip jalur lewat awan; bila gagal, jalur itu dan sisanya dikerjakan Whisper di laptop."""
+
+    def __init__(self, kode, nama_model=None, bahasa="id", folder_model=None, petunjuk=None, kunci_api=None,
+                 alamat=None, model=None, detik_potong=DETIK_POTONG, jeda=(3.0, 8.0), batas_waktu=300):
+        super().__init__(nama_model, bahasa, folder_model, petunjuk)
+        if kode not in SUARA:
+            raise ValueError("Layanan ini tidak punya transkripsi")
+        resmi = alamat_layanan(kode)
+        if alamat:  # hanya tes dengan server tiruan di komputer sendiri
+            if urlparse(alamat).hostname not in HOST_LOKAL:
+                raise ValueError("Alamat khusus hanya boleh untuk tes lokal")
+            resmi = alamat.rstrip("/")
+        self.kode, self.nama_layanan, self.alamat = kode, nama_layanan(kode), resmi
+        self.model_awan = model or model_suara(kode)
+        if not POLA_MODEL_SUARA.fullmatch(self.model_awan):
+            raise ValueError("Nama model tidak valid")
+        self._kunci_api, self._jeda, self._detik_potong, self._batas_waktu = kunci_api, tuple(jeda), detik_potong, batas_waktu
+        self._awan = True
+        self.catatan_awan = ""
+
+    @property
+    def memakai_awan(self):
+        return self._awan
+
+    def hanya_lokal(self):
+        """Dipanggil antrean untuk rapat Rahasia: sesudah ini tidak ada suara yang bisa ke awan."""
+        self._awan = False
+
+    def _kunci(self):
+        isi = self._kunci_api or brankas.baca(self.kode)
+        if not isi:
+            raise AITidakTersedia(f"Kunci {self.nama_layanan} belum disimpan.")
+        return isi
+
+    def _buka(self, req):
+        for jeda in (*self._jeda, None):
+            try:
+                return urllib.request.urlopen(req, timeout=self._batas_waktu)
+            except urllib.error.HTTPError as e:
+                if e.code not in KODE_SEMENTARA or jeda is None:
+                    raise
+                e.close()
+                time.sleep(jeda)
+
+    def _kirim(self, path, kunci_api, petunjuk):
+        medan = [("model", self.model_awan), ("language", self.bahasa), ("response_format", "verbose_json"),
+                 ("temperature", "0"), ("timestamp_granularities[]", "segment")]
+        if petunjuk:
+            medan.append(("prompt", petunjuk))
+        badan, jenis = _multipart(medan, "potongan.ogg", Path(path).read_bytes())
+        req = urllib.request.Request(f"{self.alamat}/audio/transcriptions", badan,
+                                     {"Content-Type": jenis, "Authorization": f"Bearer {kunci_api}"})
+        try:
+            with self._buka(req) as r:
+                return json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            try:
+                pesan = json.loads(e.read(2000)).get("error", {})
+                pesan = pesan.get("message", "") if isinstance(pesan, dict) else str(pesan)
+            except (ValueError, OSError, AttributeError):
+                pesan = ""
+            arti = {401: "Kunci ditolak.", 403: "Akses ditolak.", 402: "Saldo atau kuota habis.",
+                    413: "Berkas terlalu besar.", 429: "Layanan membatasi permintaan atau kuota habis."}.get(e.code, "")
+            raise AITidakTersedia(brankas.bersihkan(
+                f"{self.nama_layanan} menolak transkrip (kode {e.code}). {arti} {pesan[:200]}".strip(), kunci_api)) from None
+        except (urllib.error.URLError, OSError, ValueError):
+            raise AITidakTersedia(f"{self.nama_layanan} tidak bisa dihubungi. Periksa internet.") from None
+
+    def _jalur_awan(self, path, sumber, pembicara, kemajuan, batal):
+        kunci_api = self._kunci()
+        petunjuk = self._kata_petunjuk()
+        hasil = []
+        with tempfile.TemporaryDirectory(prefix="simak-suara-") as sementara:
+            potongan = potong_audio(path, sementara, self._detik_potong)
+            for i, (berkas, mulai, lama, ada_suara) in enumerate(potongan):
+                if batal and batal():
+                    raise Dibatalkan()
+                if ada_suara:
+                    data = self._kirim(berkas, kunci_api, petunjuk)
+                    segmen = data.get("segments") or []
+                    if segmen:
+                        for s in segmen:
+                            if s.get("no_speech_prob", 0) > 0.6 and s.get("avg_logprob", 0) < -1.0:
+                                continue
+                            teks = (s.get("text") or "").strip()
+                            if teks:
+                                hasil.append(Segmen(mulai + s["start"], mulai + s["end"], sumber, pembicara, teks))
+                    elif (data.get("text") or "").strip():  # layanan tanpa waktu per kalimat: satu segmen per potongan
+                        hasil.append(Segmen(mulai, mulai + lama, sumber, pembicara, data["text"].strip()))
+                if kemajuan:
+                    kemajuan((i + 1) / len(potongan))
+        return hasil
+
+    def transkrip_jalur(self, path, sumber, pembicara, kemajuan=None, batal=None):
+        if self._awan:
+            try:
+                return self._jalur_awan(path, sumber, pembicara, kemajuan, batal)
+            except AITidakTersedia as e:
+                self._awan = False
+                self.catatan_awan = f"{self.nama_layanan} gagal ({e}). Transkrip dibuat di laptop."
+        return super().transkrip_jalur(path, sumber, pembicara, kemajuan, batal)
+
+
+def uji_suara(kode, kunci_api=None, alamat=None):
+    """Satu permintaan kecil berisi nada tetap (bukan suara rapat). Mengembalikan teks hasil atau melempar AITidakTersedia."""
+    t = TranskriptorAwan(kode, kunci_api=kunci_api, alamat=alamat, jeda=(), batas_waktu=40)
+    with tempfile.TemporaryDirectory(prefix="simak-uji-") as folder:
+        path = Path(folder) / "nada.wav"
+        import wave
+        with wave.open(str(path), "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(16000)
+            w.writeframes((np.sin(np.arange(16000) * 2 * np.pi * 440 / 16000) * 8000).astype("<i2").tobytes())
+        potong = potong_audio(path, folder, 10)
+        t._kirim(potong[0][0], t._kunci(), "")
+    return True
+
+
+def buat_transkriptor():
+    """Transkriptor untuk satu pekerjaan: awan terpilih dengan cadangan Whisper bila diizinkan, selain itu Whisper di laptop."""
+    atur = pengaturan.baca()
+    lokal_nama = atur.get("model_whisper")
+    if suara_boleh(atur):
+        try:
+            return TranskriptorAwan(atur["transkrip_awan"], nama_model=lokal_nama)
+        except ValueError:
+            pass  # pengaturan rusak: tetap aman di laptop
+    return Transkriptor(lokal_nama)

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simak</title>
+<link rel="icon" href="simak-tanda.svg" type="image/svg+xml">
+<link rel="stylesheet" href="gaya.css">
+</head>
+<body>
+<div class="jendela" id="jendela">
+  <header class="bilah-judul" aria-label="Bilah alat">
+    <span class="judul-jendela" id="judulJendela"></span>
+    <div class="seret" id="seret"></div>
+    <button type="button" class="tombol-tema" id="tombolTema" data-aksi="gantiTema" aria-label="Ganti ke mode gelap" title="Ganti ke mode gelap"></button>
+    <div class="skala-tampilan" role="group" aria-label="Ukuran tampilan">
+      <button type="button" data-aksi="skalaKecil" aria-label="Perkecil tampilan" title="Perkecil (Ctrl -)">&minus;</button>
+      <button type="button" data-aksi="skalaAsli" id="angkaSkala" aria-label="Ukuran tampilan 100 persen, klik untuk kembali ke 100 persen" title="Kembali ke 100% (Ctrl 0)">100%</button>
+      <button type="button" data-aksi="skalaBesar" aria-label="Perbesar tampilan" title="Perbesar (Ctrl +)">+</button>
+    </div>
+  </header>
+  <div class="badan">
+    <aside class="sidebar" id="sidebar"></aside>
+    <main class="utama" id="utama">
+      <div class="memuat">Memuat…</div>
+    </main>
+  </div>
+  <div class="pemberitahuan" id="pemberitahuan" role="status" hidden></div>
+</div>
+<script src="aplikasi.js"></script>
+</body>
+</html>
