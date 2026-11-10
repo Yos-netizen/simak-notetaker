@@ -128,6 +128,11 @@ jobs:
         run: |
           set -euo pipefail
           VERSI=$(grep -oP '^VERSI = "\K[^"]+' notula/jembatan.py)
+          # Rilis yang sudah ada (misalnya dibuat manual lewat halaman Releases) tidak ditimpa
+          if gh release view "v$VERSI" >/dev/null 2>&1; then
+            echo "Rilis v$VERSI sudah ada, dilewati. Hapus rilis itu dulu bila ingin dibuat ulang."
+            exit 0
+          fi
           # Catatan rilis = bagian versi ini di CHANGELOG.md (sampai judul "## " berikutnya)
           awk -v v="$VERSI" 'index($0, "## " v " ")==1 || $0=="## " v {f=1; next} /^## / && f {exit} f' CHANGELOG.md > catatan.md
           test -s catatan.md || { echo "CHANGELOG.md tidak punya isi untuk $VERSI"; exit 1; }
