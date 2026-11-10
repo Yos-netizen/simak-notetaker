@@ -21,7 +21,9 @@ salin dan ekspor notulen lengkap dengan pemeriksaan nama, cadangan data, tema da
   Hanya membaca; saran baru berlaku bila tombolnya ditekan. Ambang saran adalah aturan praktis, belum diuji di banyak laptop.
 - Pemakaian AI: tabel `pemakaian` (hanya angka dan nama model) dicatat tiap panggilan AI, laptop atau awan.
 - Model usang: tabel `MODEL_USANG` di layanan.py memunculkan spanduk Ganti atau Biarkan; tidak pernah mengganti sendiri.
-- Kualitas: tes otomatis (sekitar 375, dihitung dari 341 + 34 tes baru), mutasi untuk logika keamanan, pemeriksaan kontras warna.
+- Tipe notulen: 10 tipe berupa berkas Markdown dengan kategori dan 'cocok untuk'; katalog di halaman rapat.
+  Hasil AI untuk 5 tipe baru belum diuji dengan model sungguhan (Ollama tidak ada di sesi cloud).
+- Kualitas: tes otomatis (sekitar 382, dihitung dari 341 + 41 tes baru), mutasi untuk logika keamanan, pemeriksaan kontras warna.
 
 ## Daftar tugas
 Selesai: tahap 1 sampai 5 (rekam, transkrip, pisah, ringkas, antarmuka), layanan awan, cadangan,

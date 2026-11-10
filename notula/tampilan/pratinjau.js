@@ -52,7 +52,7 @@
       disk: diskPenuh ? { gb: 1.2, jam_rekam: 0, kurang: true } : { gb: 182.4, jam_rekam: 130, kurang: false },
       penyimpanan: { audio: audioLamaDibuang ? [] : [{ rapat_id: 1, judul: 'Persiapan PRK', tanggal: '23 Okt 2026', mb: 167.3 }],
         audio_mb: audioLamaDibuang ? 0 : 167.3, cadangan: { jumlah: 2, mb: 0.1, lebih: 0 }, sementara: { jumlah: sementaraMB ? 6 : 0, mb: sementaraMB } },
-      pilihan: { template_bawaan: [{ kode: 'ringkasan-umum', nama: 'Ringkasan umum' }, { kode: 'notulen', nama: 'Notulen' }],
+      pilihan: { template_bawaan: TEMPLATE.map(function (t) { return { kode: t[0], nama: t[1], deskripsi: t[3], cocok_untuk: t[4] }; }),
         model_ai: ['qwen3.5:4b'], model_whisper: ['large-v3-turbo-int8'] } };
   }
   var WARNA = { 'Pengguna 1': '#1F2937', 'Pembicara 1': '#9A4507' };
@@ -69,9 +69,18 @@
     [47, 'Pengguna 1', 'Belum, itu kita bahas di rapat berikutnya saja.'],
     [54, 'Pembicara 1', 'Siap, saya catat sebagai hal yang belum selesai.']
   ];
+  // [kode, nama, kategori, deskripsi, cocok untuk, bagian]; mengikuti konfigurasi/template/*.md
   var TEMPLATE = [
-    ['ringkasan-umum', 'Ringkasan umum'], ['notulen', 'Notulen'], ['rapat-proyek', 'Rapat proyek'],
-    ['satu-lawan-satu', 'Satu lawan satu'], ['wawancara', 'Wawancara']
+    ['ringkasan-umum', 'Ringkasan umum', 'Umum', 'Ringkasan singkat untuk rapat apa pun: inti pembicaraan, poin penting, dan tindak lanjut', ['Rapat apa pun yang butuh ringkasan cepat', 'Bila ragu memilih tipe, mulai dari sini'], ['Ringkasan', 'Poin Penting', 'Tindak Lanjut']],
+    ['notulen', 'Notulen', 'Resmi', 'Notulen resmi untuk organisasi mana pun: agenda, keputusan bernomor, tabel tindak lanjut, hal yang belum jelas, dan catatan kerahasiaan', ['Rapat organisasi, yayasan, atau pengurus', 'Rapat yang notulennya diarsipkan atau ditandatangani'], ['Identitas Rapat', 'Ringkasan per Agenda', 'Keputusan', 'Tindak Lanjut', 'Hal yang Belum Jelas', 'Catatan Kerahasiaan']],
+    ['rapat-proyek', 'Rapat proyek', 'Kerja tim', 'Rapat kemajuan proyek atau tim: apa yang sudah selesai, hambatan, keputusan, dan tugas berikutnya', ['Rapat mingguan tim', 'Pantauan kemajuan program atau proyek'], ['Kemajuan', 'Hambatan', 'Keputusan', 'Tindak Lanjut']],
+    ['rapat-keputusan', 'Rapat pengambilan keputusan', 'Kerja tim', 'Rapat untuk memilih satu jalan dari beberapa opsi: masalahnya, opsi dan pertimbangannya, keputusan akhir, dan tugas', ['Memilih vendor, lokasi, atau tanggal acara', 'Menentukan anggaran atau jadwal'], ['Masalah yang Diputuskan', 'Opsi dan Pertimbangan', 'Keputusan', 'Tindak Lanjut']],
+    ['evaluasi-retrospektif', 'Evaluasi dan retrospektif', 'Kerja tim', 'Melihat ke belakang setelah kegiatan atau periode kerja: yang berjalan baik, yang perlu diperbaiki, pelajaran, dan perbaikan berikutnya', ['Evaluasi setelah acara atau kegiatan', 'Retrospektif bulanan atau akhir proyek'], ['Berjalan Baik', 'Perlu Diperbaiki', 'Pelajaran', 'Tindak Lanjut']],
+    ['curah-gagasan', 'Curah gagasan', 'Kerja tim', 'Sesi mengumpulkan ide: tujuan sesi, gagasan per tema, gagasan yang dipilih, dan langkah berikutnya', ['Merancang acara, kampanye, atau program baru', 'Mencari solusi masalah'], ['Tujuan', 'Gagasan', 'Gagasan Terpilih', 'Tindak Lanjut']],
+    ['mitra-donatur', 'Pertemuan dengan mitra atau donatur', 'Hubungan eksternal', 'Pertemuan dengan pihak luar yang mendukung atau bekerja sama: minat dan kebutuhan mereka, komitmen yang disebut, pertanyaan yang harus dijawab, dan langkah berikutnya', ['Pertemuan dengan donatur atau calon donatur', 'Presentasi proposal ke pemberi dana'], ['Minat dan Kebutuhan Pihak Luar', 'Komitmen yang Disebut', 'Pertanyaan yang Perlu Dijawab', 'Tindak Lanjut']],
+    ['satu-lawan-satu', 'Rapat satu lawan satu', 'Percakapan dan belajar', 'Percakapan dua orang, misalnya atasan dan staf: topik, umpan balik, dan kesepakatan', ['Percakapan atasan dengan staf', 'Sesi pendampingan atau mentoring'], ['Topik', 'Umpan Balik', 'Kesepakatan']],
+    ['wawancara', 'Wawancara atau diskusi', 'Percakapan dan belajar', 'Wawancara, diskusi kelompok, atau seminar: tema utama, kutipan penting, dan tindak lanjut', ['Wawancara narasumber', 'Diskusi kelompok terarah'], ['Tema Utama', 'Kutipan Penting', 'Tindak Lanjut']],
+    ['seminar-pelatihan', 'Seminar atau pelatihan', 'Percakapan dan belajar', 'Sesi belajar satu arah: materi pokok, istilah dan konsep, tanya jawab, dan hal yang perlu dipelajari sesudahnya', ['Webinar, seminar, atau kuliah umum', 'Pelatihan internal'], ['Materi Pokok', 'Istilah dan Konsep', 'Tanya Jawab', 'Tindak Lanjut']]
   ];
   var RINGKASAN = {
     notulen: [
@@ -182,7 +191,7 @@
       segmen: ada ? SEGMEN.map(function (s) { return { waktu: jam(s[0]), detik: s[0], label: s[1], nama: namaDari(s[1]), warna: WARNA[s[1]], teks: s[2] }; }) : [],
       templates: TEMPLATE.map(function (t) {
         var sudahDibuat = (id === 2 && ada && !!RINGKASAN[t[0]]) || !!(dibuat[id] && dibuat[id][t[0]]);
-        return { kode: t[0], nama: t[1], deskripsi: '', ada: sudahDibuat, disarankan: id === 2 && t[0] === 'notulen' };
+        return { kode: t[0], nama: t[1], kategori: t[2], deskripsi: t[3], cocok_untuk: t[4], bagian: t[5], ada: sudahDibuat, disarankan: id === 2 && t[0] === 'notulen' };
       }),
       template_awal: ada && id !== 3 ? 'notulen' : 'ringkasan-umum'
     });

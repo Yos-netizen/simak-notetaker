@@ -1,5 +1,7 @@
 ---
 nama: Ringkasan umum
+kategori: Umum
+cocok_untuk: Rapat apa pun yang butuh ringkasan cepat; Rapat yang tidak cocok dengan tipe lain; Bila ragu memilih tipe, mulai dari sini
 deskripsi: Ringkasan singkat untuk rapat apa pun: inti pembicaraan, poin penting, dan tindak lanjut
 bagian: Ringkasan, Poin Penting, Tindak Lanjut
 ---

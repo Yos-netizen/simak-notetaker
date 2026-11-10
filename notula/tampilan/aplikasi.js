@@ -620,7 +620,8 @@
       isi = saklar('proses_otomatis', 'Proses otomatis setelah Stop', 'Transkrip dan ringkasan langsung dibuat di latar belakang.', n.proses_otomatis) +
         saklar('jendela_mini', 'Jendela mini saat merekam', 'Tombol kecilkan membuka jendela kecil yang selalu di atas Zoom.', n.jendela_mini);
     } else if (bagian === 'ai') {
-      isi = '<label class="label-isian" for="atur-template_bawaan">Template ringkasan bawaan</label>' + pilihan('template_bawaan', a.pilihan.template_bawaan, n.template_bawaan) +
+      isi = '<label class="label-isian" for="atur-template_bawaan">Tipe notulen bawaan</label>' + pilihan('template_bawaan', a.pilihan.template_bawaan, n.template_bawaan) +
+        keteranganTipe(a.pilihan.template_bawaan, n.template_bawaan) +
         '<label class="label-isian" for="atur-model_ai">Model AI di laptop (Ollama)</label>' + pilihan('model_ai', a.pilihan.model_ai, n.model_ai) +
         '<div class="baris-lepas"><button type="button" class="tombol-garis" data-aksi="lepaskanAI">Lepaskan AI dari memori</button>' +
         '<span class="keterangan">Model AI dimuat ke RAM dan GPU saat dipakai dan dibuang sendiri setelah 20 menit. Tekan ini bila laptop perlu dilegakan sekarang.</span></div>' +
@@ -636,6 +637,12 @@
     return '<div class="tengah muncul"><div class="lebar-sedang halaman-atur">' +
       '<h1 style="font-size:24px;letter-spacing:-.3px">' + judul + '</h1>' +
       '<section class="kartu-atur">' + isi + '</section></div></div>';
+  }
+
+  function keteranganTipe(daftar, kode) {
+    var t = daftar.filter(function (x) { return x.kode === kode; })[0];
+    if (!t || !t.deskripsi) return '';
+    return '<span class="keterangan">' + aman(t.deskripsi) + (t.cocok_untuk && t.cocok_untuk.length ? ' Biasanya untuk: ' + t.cocok_untuk.map(aman).join('; ') + '.' : '') + '</span>';
   }
 
   function teksMB(x) {
@@ -964,13 +971,38 @@
       '</div></div></div>';
   }
 
+  // Katalog tipe notulen: tiap tipe dijelaskan (untuk apa, apa isinya), seperti pemilih template di Fathom.
+  // Urutan sudah dikelompokkan per kategori oleh Python; label kategori tampil di tiap kartu supaya kisinya padat.
+  function gambarKatalog(r) {
+    return '<div class="katalog-tipe muncul kisi-tipe" role="group" aria-label="Pilih tipe notulen">' + r.templates.map(function (t) {
+      var dipilih = t.kode === keadaan.template;
+      return '<div class="kartu-tipe' + (dipilih ? ' dipilih' : '') + '">' +
+        '<span class="kategori-tipe">' + aman(t.kategori || 'Lainnya') + '</span>' +
+        '<div class="kepala-tipe"><b>' + aman(t.nama) + '</b>' +
+        (t.disarankan ? '<span class="label-saran">disarankan</span>' : '') +
+        (t.ada ? '<span class="lencana lulus kecil">Sudah dibuat</span>' : '') + '</div>' +
+        '<p>' + aman(t.deskripsi) + '</p>' +
+        (t.cocok_untuk && t.cocok_untuk.length ? '<span class="label-isian">Biasanya untuk</span><ul>' + t.cocok_untuk.map(function (c) { return '<li>' + aman(c) + '</li>'; }).join('') + '</ul>' : '') +
+        '<span class="label-isian">Isi notulen</span><span class="keterangan">' + t.bagian.map(aman).join(', ') + '</span>' +
+        '<button type="button" class="' + (dipilih ? 'tombol-garis' : 'tombol-utama') + ' kecil" data-aksi="pilihTemplate" data-kode="' + aman(t.kode) + '">' +
+        (dipilih ? 'Tipe yang dipakai' : 'Pilih tipe ini') + '</button></div>';
+    }).join('') + '</div>';
+  }
+
   function gambarRingkasan(r) {
-    var chip = '<div class="chip-template" role="tablist" aria-label="Template ringkasan">' + r.templates.map(function (t) {
+    var terpilih = r.templates.filter(function (t) { return t.kode === keadaan.template; })[0];
+    // Barisan tombol hanya memuat yang relevan; sisanya ada di katalog, supaya baris tidak penuh bila tipenya banyak
+    var terlihat = r.templates.filter(function (t) { return t.ada || t.disarankan || t.kode === keadaan.template; });
+    var chip = '<div class="chip-template" role="tablist" aria-label="Template ringkasan">' + terlihat.map(function (t) {
       return '<button type="button" role="tab" aria-selected="' + (t.kode === keadaan.template) + '" class="' + (t.kode === keadaan.template ? 'aktif' : '') +
         '" data-aksi="pilihTemplate" data-kode="' + aman(t.kode) + '" title="' + aman(t.deskripsi) + '">' + aman(t.nama) +
         (t.disarankan ? '<span class="label-saran">disarankan</span>' : '') +
         (t.ada ? '<span class="titik-ada" aria-label="sudah dibuat"></span>' : '') + '</button>';
-    }).join('') + '</div>';
+    }).join('') + '<button type="button" class="tombol-garis kecil" data-aksi="ubahKatalog" aria-expanded="' + !!keadaan.katalogBuka + '">' +
+      (keadaan.katalogBuka ? 'Tutup daftar tipe' : 'Semua tipe notulen (' + r.templates.length + ')') + '</button></div>' +
+      (terpilih && !keadaan.katalogBuka ? '<div class="info-tipe"><b>' + aman(terpilih.nama) + '</b>: ' + aman(terpilih.deskripsi) +
+        (terpilih.cocok_untuk && terpilih.cocok_untuk.length ? ' <span class="keterangan">Biasanya untuk: ' + terpilih.cocok_untuk.map(aman).join('; ') + '.</span>' : '') + '</div>' : '') +
+      (keadaan.katalogBuka ? gambarKatalog(r) : '');
 
     var ring = keadaan.ringkasan;
     var namaTemplate = (r.templates.filter(function (t) { return t.kode === keadaan.template; })[0] || {}).nama || '';
@@ -1543,7 +1575,9 @@
       bukaRapat(id).then(function () { if (temu) lompatKe(temu.waktu); });
     },
     tab: function (el) { keadaan.tab = el.dataset.tab; gambarUtama(); },
+    ubahKatalog: function () { keadaan.katalogBuka = !keadaan.katalogBuka; gambarUtama(); },
     pilihTemplate: function (el) {
+      keadaan.katalogBuka = false;
       keadaan.template = el.dataset.kode;
       muatRingkasan().then(gambarUtama);
       gambarUtama();

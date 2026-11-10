@@ -1,5 +1,7 @@
 ---
 nama: Rapat satu lawan satu
+kategori: Percakapan dan belajar
+cocok_untuk: Percakapan atasan dengan staf; Sesi pendampingan atau mentoring; Evaluasi kinerja santai
 deskripsi: Percakapan dua orang, misalnya atasan dan staf: topik, umpan balik, dan kesepakatan
 bagian: Topik, Umpan Balik, Kesepakatan
 ---

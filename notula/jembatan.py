@@ -405,7 +405,7 @@ class Jembatan:
             hasil_proses = baris["hasil"] if baris else {}
             saran = hasil_proses.get("saran_template")
             templates = [{"kode": t.kode, "nama": t.nama, "deskripsi": t.deskripsi, "ada": t.kode in sudah,
-                          "disarankan": t.kode == saran}
+                          "disarankan": t.kode == saran, "kategori": t.kategori, "cocok_untuk": t.cocok_untuk, "bagian": t.bagian}
                          for t in daftar_template()]
             bawaan = ALIAS.get(pengaturan.baca()["template_bawaan"], pengaturan.baca()["template_bawaan"])
             momen = [{"id": m.id, "waktu": jam(m.detik), "detik": m.detik, "jenis": m.jenis, "teks": m.teks}
@@ -1014,7 +1014,8 @@ class Jembatan:
         return {
             "nilai": {k: atur.get(k) for k in BOLEH_DIATUR},
             "pilihan": {
-                "template_bawaan": [{"kode": t.kode, "nama": t.nama} for t in daftar_template()],
+                "template_bawaan": [{"kode": t.kode, "nama": t.nama, "deskripsi": t.deskripsi, "cocok_untuk": t.cocok_untuk}
+                                    for t in daftar_template()],
                 "model_ai": self._buat_ai().model_terpasang() or [atur["model_ai"]],
                 "model_whisper": whisper or [atur["model_whisper"]],
             },
