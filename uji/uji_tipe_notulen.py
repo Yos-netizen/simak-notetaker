@@ -13,6 +13,7 @@ Hasil teks disimpan di folder sementara (dicetak di akhir) supaya bisa dibaca se
 Kode keluar 0 bila semua LULUS, 1 bila ada yang GAGAL.
 """
 
+import re
 import sys
 import tempfile
 import time
@@ -56,6 +57,12 @@ def cek_jebakan(teks, skenario):
     return masalah
 
 
+def bagian_terkait(teks, masalah):
+    """Isi bagian notulen yang disebut dalam pesan masalah (judulnya di antara tanda petik tunggal), untuk dicetak."""
+    judul = dict.fromkeys(re.findall(r"Bagian '([^']+)'", " ".join(masalah)))
+    return {j: (_bagian(teks, j) or "(bagian tidak ditemukan)").strip() for j in judul}
+
+
 def uji_satu(ai, kode, skenario, folder_hasil):
     segmen, template = buat_segmen(skenario), ambil_template(kode)
     t = time.perf_counter()
@@ -64,7 +71,7 @@ def uji_satu(ai, kode, skenario, folder_hasil):
     masalah_jebakan = cek_jebakan(hasil.teks, skenario)
     (folder_hasil / f"{kode}.md").write_text(hasil.teks, encoding="utf-8")
     return {"kode": kode, "saran": saran, "saran_cocok": saran == skenario["saran"], "pemeriksa": hasil.masalah,
-            "jebakan": masalah_jebakan, "detik": time.perf_counter() - t, "lulus": not hasil.masalah and not masalah_jebakan}
+            "jebakan": masalah_jebakan, "isi_bagian": bagian_terkait(hasil.teks, masalah_jebakan), "detik": time.perf_counter() - t, "lulus": not hasil.masalah and not masalah_jebakan}
 
 
 def cetak(h):
@@ -75,6 +82,9 @@ def cetak(h):
         print(f"  pemeriksa: {m}")
     for m in h["jebakan"]:
         print(f"  jebakan:   {m}")
+    for judul, isi in h["isi_bagian"].items():  # skenario fiktif, aman dicetak
+        print(f"  --- isi bagian '{judul}' ---")
+        print("\n".join("  | " + baris for baris in isi.splitlines()))
 
 
 def main(argv):

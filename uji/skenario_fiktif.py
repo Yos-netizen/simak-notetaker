@@ -73,7 +73,7 @@ SKENARIO = {
         "kalimat": [
             (5, R, "Selamat siang Ibu Sinta, terima kasih sudah berkenan bertemu. Kami dari Yayasan Karya Nusantara."),
             (20, "Sinta", "Siang. Saya sudah baca proposal beasiswa kalian. Saya tertarik pada laporan dampaknya, apakah ada laporan tahunan?"),
-            (42, D, "Ada, Bu. Laporan dampak tahun lalu bisa kami kirim lewat surel."),
+            (42, D, "Ada, Bu. Laporan dampak tahun lalu sudah terbit dan bisa dibaca di situs kami."),
             (58, "Sinta", "Bagus. Kalau melihat programnya, perusahaan kami bisa mendukung seratus dua puluh lima juta rupiah untuk beasiswa tahun depan."),
             (80, R, "Terima kasih banyak, Bu. Apakah dibayarkan sekaligus?"),
             (92, "Sinta", "Dua tahap. Separuh di bulan Januari, separuh lagi di bulan Juli, setelah laporan semester pertama."),

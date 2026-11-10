@@ -69,3 +69,16 @@ def test_uji_satu_dengan_ai_palsu_menilai_lulus_dan_menyimpan_hasil(tmp_path):
 def test_cetak_dan_main_menolak_skenario_tak_dikenal(capsys):
     assert uji.main(["tidak-ada"]) == 2
     assert "tersedia:" in capsys.readouterr().out
+
+
+def test_bagian_terkait_mengambil_isi_bagian_yang_disebut_masalah():
+    teks = "## Komitmen yang Disebut\n- Tidak jelas [00:58]\n\n## Tindak Lanjut\n- x [01:00]"
+    masalah = uji.cek_jebakan(teks, SKENARIO["mitra-donatur"])
+    isi = uji.bagian_terkait(teks, masalah)
+    assert isi["Komitmen yang Disebut"] == "- Tidak jelas [00:58]"
+    assert "Pertanyaan yang Perlu Dijawab" in isi and "tidak ditemukan" in isi["Pertanyaan yang Perlu Dijawab"]
+
+
+def test_skenario_donatur_tidak_memuat_janji_laporan_dampak():
+    teks = " ".join(t for _, _, t in SKENARIO["mitra-donatur"]["kalimat"])
+    assert "kami kirim" not in teks.split("laporan dampak", 1)[1][:60], "janji kirim laporan akan membuat jebakan tidak adil"
