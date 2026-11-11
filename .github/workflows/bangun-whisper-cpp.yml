@@ -1,0 +1,58 @@
+# Percobaan: membangun whisper.cpp (kode sumber resmi, tag dikunci) dengan dukungan GPU Vulkan.
+# Dijalankan hanya di cabang uji-mesin. Hasilnya berupa artefak 7 hari yang dipakai untuk uji banding kecepatan.
+# Tidak ada rahasia yang dipakai dan tidak ada yang diterbitkan.
+name: Bangun whisper.cpp Vulkan (percobaan)
+
+on:
+  push:
+    branches: [uji-mesin]
+    paths: [".github/workflows/bangun-whisper-cpp.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  WHISPER_TAG: v1.9.5
+
+jobs:
+  bangun:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - name: Ambil kode sumber resmi whisper.cpp pada tag yang dikunci
+        shell: pwsh
+        run: |
+          git clone --depth 1 --branch $env:WHISPER_TAG https://github.com/ggml-org/whisper.cpp.git whisper.cpp
+          "Commit sumber: $(git -C whisper.cpp rev-parse HEAD)" | Tee-Object -FilePath sumber.txt
+
+      - name: Pasang Vulkan SDK
+        shell: pwsh
+        run: |
+          choco install vulkan-sdk -y --no-progress
+          $sdk = (Get-ChildItem "C:\VulkanSDK" -Directory | Sort-Object Name -Descending | Select-Object -First 1).FullName
+          "VULKAN_SDK=$sdk" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "$sdk\Bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          "Vulkan SDK: $sdk" | Tee-Object -FilePath sumber.txt -Append
+
+      - name: Bangun (CPU dan Vulkan dalam satu program)
+        shell: pwsh
+        working-directory: whisper.cpp
+        run: |
+          cmake -B build -DGGML_VULKAN=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --config Release -j 4
+
+      - name: Kumpulkan hasil dan catat sidik jarinya
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force hasil | Out-Null
+          Get-ChildItem whisper.cpp/build/bin/Release -File | Where-Object { $_.Extension -in ".exe", ".dll" } | Copy-Item -Destination hasil
+          Copy-Item sumber.txt hasil/
+          Get-ChildItem hasil -File | Get-FileHash -Algorithm SHA256 | ForEach-Object { "$($_.Hash)  $(Split-Path $_.Path -Leaf)" } | Set-Content hasil/SHA256.txt
+          Get-ChildItem hasil | Format-Table Name, Length
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: whisper-cpp-vulkan
+          path: hasil
+          retention-days: 7
