@@ -13,7 +13,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-VERSI_TERBARU = 4
+VERSI_TERBARU = 5
 
 # Template lama yang sudah digabung (sama dengan template.ALIAS)
 ALIAS_TEMPLATE = {"notulen-lai": "notulen", "notulen-formal": "notulen"}
@@ -118,6 +118,24 @@ SKEMA_V4 = [
 ]
 
 
+# Versi 5: catatan pemakaian AI per panggilan (hanya angka: tidak ada teks rapat). Rapat dihapus tidak menghapus
+# catatannya, supaya total pemakaian dan biaya bulanan tetap benar.
+SKEMA_V5 = [
+    """CREATE TABLE pemakaian (
+        id INTEGER PRIMARY KEY,
+        rapat_id INTEGER REFERENCES rapat(id) ON DELETE SET NULL,
+        dibuat TEXT NOT NULL,
+        sumber TEXT NOT NULL CHECK (sumber IN ('lokal', 'awan')),
+        layanan TEXT NOT NULL,
+        model TEXT NOT NULL,
+        token_masuk INTEGER NOT NULL DEFAULT 0,
+        token_keluar INTEGER NOT NULL DEFAULT 0,
+        detik REAL NOT NULL DEFAULT 0
+    )""",
+    "CREATE INDEX pemakaian_per_waktu ON pemakaian(dibuat)",
+]
+
+
 class DatabaseTerlaluBaru(Exception):
     """Database dibuat oleh versi Simak yang lebih baru; dibuka di sini bisa merusaknya."""
 
@@ -160,8 +178,13 @@ def _ke_versi_4(db):
         db.execute(perintah)
 
 
+def _ke_versi_5(db):
+    for perintah in SKEMA_V5:
+        db.execute(perintah)
+
+
 # LANGKAH[n] memindahkan database dari versi n-1 ke versi n
-LANGKAH = {1: _ke_versi_1, 2: _ke_versi_2, 3: _ke_versi_3, 4: _ke_versi_4}
+LANGKAH = {1: _ke_versi_1, 2: _ke_versi_2, 3: _ke_versi_3, 4: _ke_versi_4, 5: _ke_versi_5}
 
 
 def ada_rapat(db):

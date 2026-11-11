@@ -496,7 +496,7 @@
 
   // Halaman Pengaturan: panel kiri berubah menjadi daftar bagian, klik Simak untuk kembali
 
-  var BAGIAN_ATUR = [['umum', 'Umum'], ['tampilan', 'Tampilan'], ['rekam', 'Merekam'], ['ai', 'AI dan transkrip'],
+  var BAGIAN_ATUR = [['umum', 'Umum'], ['tampilan', 'Tampilan'], ['rekam', 'Merekam'], ['ai', 'AI dan transkrip'], ['perangkat', 'Perangkat'],
     ['kamus', 'Kamus istilah'], ['simpan', 'Penyimpanan']];
 
   function gambarSidebarAtur(el) {
@@ -620,12 +620,15 @@
       isi = saklar('proses_otomatis', 'Proses otomatis setelah Stop', 'Transkrip dan ringkasan langsung dibuat di latar belakang.', n.proses_otomatis) +
         saklar('jendela_mini', 'Jendela mini saat merekam', 'Tombol kecilkan membuka jendela kecil yang selalu di atas Zoom.', n.jendela_mini);
     } else if (bagian === 'ai') {
-      isi = '<label class="label-isian" for="atur-template_bawaan">Template ringkasan bawaan</label>' + pilihan('template_bawaan', a.pilihan.template_bawaan, n.template_bawaan) +
+      isi = '<label class="label-isian" for="atur-template_bawaan">Tipe notulen bawaan</label>' + pilihan('template_bawaan', a.pilihan.template_bawaan, n.template_bawaan) +
+        keteranganTipe(a.pilihan.template_bawaan, n.template_bawaan) +
         '<label class="label-isian" for="atur-model_ai">Model AI di laptop (Ollama)</label>' + pilihan('model_ai', a.pilihan.model_ai, n.model_ai) +
         '<div class="baris-lepas"><button type="button" class="tombol-garis" data-aksi="lepaskanAI">Lepaskan AI dari memori</button>' +
         '<span class="keterangan">Model AI dimuat ke RAM dan GPU saat dipakai dan dibuang sendiri setelah 20 menit. Tekan ini bila laptop perlu dilegakan sekarang.</span></div>' +
         '<label class="label-isian" for="atur-model_whisper">Model transkrip (Whisper)</label>' + pilihan('model_whisper', a.pilihan.model_whisper, n.model_whisper) +
         saklar('mode_cepat', 'Mode cepat untuk transkrip', 'Sekitar 30% lebih cepat, tetapi sekitar satu kata lebih banyak salah dengar per seratus kata. Cocok untuk rapat biasa.', n.mode_cepat) + gambarSuara(a) + gambarPenyedia(a);
+    } else if (bagian === 'perangkat') {
+      isi = gambarPerangkat();
     } else if (bagian === 'kamus') {
       isi = gambarKamus(a);
     } else {
@@ -634,6 +637,12 @@
     return '<div class="tengah muncul"><div class="lebar-sedang halaman-atur">' +
       '<h1 style="font-size:24px;letter-spacing:-.3px">' + judul + '</h1>' +
       '<section class="kartu-atur">' + isi + '</section></div></div>';
+  }
+
+  function keteranganTipe(daftar, kode) {
+    var t = daftar.filter(function (x) { return x.kode === kode; })[0];
+    if (!t || !t.deskripsi) return '';
+    return '<span class="keterangan">' + aman(t.deskripsi) + (t.cocok_untuk && t.cocok_untuk.length ? ' Biasanya untuk: ' + t.cocok_untuk.map(aman).join('; ') + '.' : '') + '</span>';
   }
 
   function teksMB(x) {
@@ -667,6 +676,47 @@
         '<button type="button" class="tombol-garis kecil" data-aksi="pilihCadangan">Pilih berkas...</button></div>' +
       '<div class="baris-kelola"><div><b>Pindahkan rapat dari data lama</b><span class="keterangan">Menyalin rapat dari <code>notula.db</code> lama (misalnya dari versi Python, folder <code>data</code>), termasuk rekaman suaranya. Data lama tidak diubah.</span></div>' +
         '<button type="button" class="tombol-garis kecil" data-aksi="pilihDataLama">Pilih notula.db...</button></div></div>';
+  }
+
+  // Perangkat: spesifikasi laptop, saran, dan pemakaian AI. Hanya membaca; saran baru diterapkan bila pemakai menekan tombolnya.
+  var TINGKAT_SARAN = { peringatan: 'Perlu perhatian', saran: 'Saran', info: 'Info' };
+
+  function teksAngka(x) { return String(x).replace('.', ','); }
+
+  function muatPerangkat() {
+    keadaan.perangkat = null;
+    api.info_perangkat().then(function (h) {
+      keadaan.perangkat = h;
+      if (keadaan.layar === 'pengaturan' && keadaan.bagianAtur === 'perangkat') gambarUtama();
+    });
+  }
+
+  function gambarPerangkat() {
+    var p = keadaan.perangkat;
+    if (!p) return '<div class="memuat">Membaca perangkat…</div>';
+    var s = p.spek;
+    var gpu = s.gpu.length ? s.gpu.map(function (g) { return aman(g.nama) + (g.vram_gb ? ' (' + teksAngka(g.vram_gb) + ' GB)' : ''); }).join(', ') : 'Tidak terdeteksi';
+    function baris(nama, nilai) { return '<div class="baris-kelola"><div><b>' + nama + '</b></div><span class="keterangan">' + nilai + '</span></div>'; }
+    var spek = baris('Sistem', aman(s.sistem)) + baris('Prosesor', (s.cpu_logis ? s.cpu_logis + ' inti logis' : 'Tidak terbaca') + (s.cpu ? ', ' + aman(s.cpu) : '')) +
+      baris('RAM', s.ram_gb ? teksAngka(s.ram_gb) + ' GB (kosong sekarang ' + teksAngka(s.ram_tersedia_gb) + ' GB)' : 'Tidak terbaca') +
+      baris('GPU', gpu) + baris('Sisa disk', s.disk_bebas_gb != null ? teksAngka(s.disk_bebas_gb) + ' GB' : 'Tidak terbaca') +
+      baris('Transkrip (Whisper)', p.thread_whisper + ' thread, diatur otomatis dari jumlah inti') +
+      baris('Kecepatan AI di laptop', p.kecepatan_lokal ? teksAngka(p.kecepatan_lokal) + ' token per detik (diukur dari ringkasan terakhir)' : 'Belum terukur. Muncul setelah tiga ringkasan.');
+    var saran = p.saran.length ? p.saran.map(function (x, i) {
+      return '<div class="baris-kelola"><div><b>' + TINGKAT_SARAN[x.tingkat] + ': ' + aman(x.judul) + '</b><span class="keterangan">' + aman(x.isi) + '</span></div>' +
+        (x.atur ? '<button type="button" class="tombol-garis kecil" data-aksi="terapkanSaran" data-i="' + i + '">Aktifkan</button>' : '') + '</div>';
+    }).join('') : '<span class="keterangan">Tidak ada saran.</span>';
+    var pakai = p.pemakaian.length ? p.pemakaian.map(function (u) {
+      var nama = u.sumber === 'awan' ? aman(u.layanan) + ' (awan)' : 'AI di laptop';
+      return '<div class="baris-kelola"><div><b>' + nama + ': ' + aman(u.model) + '</b><span class="keterangan">' + u.panggilan + ' panggilan, ' +
+        u.token_masuk.toLocaleString('id-ID') + ' token masuk, ' + u.token_keluar.toLocaleString('id-ID') + ' token keluar' +
+        (u.token_per_detik ? ', ' + teksAngka(u.token_per_detik) + ' token per detik' : '') + '</span></div></div>';
+    }).join('') : '<span class="keterangan">Belum ada pemakaian bulan ini.</span>';
+    return '<p class="keterangan">Hanya dibaca di laptop ini. Tidak ada yang dikirim ke internet dan tidak ada pengaturan yang berubah sendiri. Saran adalah aturan praktis, bukan keharusan.</p>' +
+      '<div class="blok-penyedia"><h3>Laptop ini</h3>' + spek + '</div>' +
+      '<div class="blok-penyedia"><h3>Saran untuk laptop ini</h3>' + saran + '</div>' +
+      '<div class="blok-penyedia"><h3>Pemakaian AI bulan ini</h3>' + pakai +
+      '<span class="keterangan">Hanya angka dan nama model, tanpa isi rapat. Harga berbeda tiap layanan, cek di situs layanan.</span></div>';
   }
 
   function periksaAudioLama() {
@@ -754,6 +804,12 @@
         ' value="' + aman(d.model) + '"><span class="keterangan">Bawaan: ' + aman(d.model_bawaan || 'isi sendiri') +
         '. Bila ditolak, salin nama model terbaru dari situs layanan.</span>'
       : '';
+    var usang = d.model_usang
+      ? '<div class="peringatan"><b>Model ' + aman(d.model_usang.model) + ' sudah usang.</b> ' + aman(d.model_usang.alasan) +
+        ' Disarankan <b>' + aman(d.model_usang.pengganti) + '</b>. Tidak diganti sebelum Anda memilih.' +
+        '<div class="baris-tombol"><button type="button" class="tombol-utama kecil" data-aksi="gantiModelUsang" data-kode="' + kode + '">Ganti ke ' + aman(d.model_usang.pengganti) + '</button>' +
+        '<button type="button" class="tombol-garis kecil" data-aksi="abaikanModelUsang" data-kode="' + kode + '">Biarkan</button></div></div>'
+      : '';
     var bawah = d.ada_kunci
       ? '<div class="baris-tombol"><button type="button" class="tombol-garis" data-aksi="ujiKoneksi" data-kode="' + kode + '">Uji koneksi</button>' +
         (dipakai === kode ? '<span class="lencana lulus">' + ikon.centang + 'Sedang dipakai</span>'
@@ -761,7 +817,7 @@
       : '';
     return '<div class="panel-layanan"><b>' + aman(d.nama) + '</b><span class="keterangan">' + aman(d.harga) + '</span>' +
       '<ol class="langkah-layanan">' + langkah1 + '<li>Tempel kunci di bawah, tekan <b>Simpan</b>.</li>' +
-      '<li>Tekan <b>Pakai ' + nama + '</b>. Peringatan privasi muncul sekali.</li></ol>' + alamat + kunci + model + bawah + '</div>';
+      '<li>Tekan <b>Pakai ' + nama + '</b>. Peringatan privasi muncul sekali.</li></ol>' + alamat + kunci + model + usang + bawah + '</div>';
   }
 
   function segarkanAtur(pesan) {
@@ -915,13 +971,38 @@
       '</div></div></div>';
   }
 
+  // Katalog tipe notulen: tiap tipe dijelaskan (untuk apa, apa isinya), seperti pemilih template di Fathom.
+  // Urutan sudah dikelompokkan per kategori oleh Python; label kategori tampil di tiap kartu supaya kisinya padat.
+  function gambarKatalog(r) {
+    return '<div class="katalog-tipe muncul kisi-tipe" role="group" aria-label="Pilih tipe notulen">' + r.templates.map(function (t) {
+      var dipilih = t.kode === keadaan.template;
+      return '<div class="kartu-tipe' + (dipilih ? ' dipilih' : '') + '">' +
+        '<span class="kategori-tipe">' + aman(t.kategori || 'Lainnya') + '</span>' +
+        '<div class="kepala-tipe"><b>' + aman(t.nama) + '</b>' +
+        (t.disarankan ? '<span class="label-saran">disarankan</span>' : '') +
+        (t.ada ? '<span class="lencana lulus kecil">Sudah dibuat</span>' : '') + '</div>' +
+        '<p>' + aman(t.deskripsi) + '</p>' +
+        (t.cocok_untuk && t.cocok_untuk.length ? '<span class="label-isian">Biasanya untuk</span><ul>' + t.cocok_untuk.map(function (c) { return '<li>' + aman(c) + '</li>'; }).join('') + '</ul>' : '') +
+        '<span class="label-isian">Isi notulen</span><span class="keterangan">' + t.bagian.map(aman).join(', ') + '</span>' +
+        '<button type="button" class="' + (dipilih ? 'tombol-garis' : 'tombol-utama') + ' kecil" data-aksi="pilihTemplate" data-kode="' + aman(t.kode) + '">' +
+        (dipilih ? 'Tipe yang dipakai' : 'Pilih tipe ini') + '</button></div>';
+    }).join('') + '</div>';
+  }
+
   function gambarRingkasan(r) {
-    var chip = '<div class="chip-template" role="tablist" aria-label="Template ringkasan">' + r.templates.map(function (t) {
+    var terpilih = r.templates.filter(function (t) { return t.kode === keadaan.template; })[0];
+    // Barisan tombol hanya memuat yang relevan; sisanya ada di katalog, supaya baris tidak penuh bila tipenya banyak
+    var terlihat = r.templates.filter(function (t) { return t.ada || t.disarankan || t.kode === keadaan.template; });
+    var chip = '<div class="chip-template" role="tablist" aria-label="Template ringkasan">' + terlihat.map(function (t) {
       return '<button type="button" role="tab" aria-selected="' + (t.kode === keadaan.template) + '" class="' + (t.kode === keadaan.template ? 'aktif' : '') +
         '" data-aksi="pilihTemplate" data-kode="' + aman(t.kode) + '" title="' + aman(t.deskripsi) + '">' + aman(t.nama) +
         (t.disarankan ? '<span class="label-saran">disarankan</span>' : '') +
         (t.ada ? '<span class="titik-ada" aria-label="sudah dibuat"></span>' : '') + '</button>';
-    }).join('') + '</div>';
+    }).join('') + '<button type="button" class="tombol-garis kecil" data-aksi="ubahKatalog" aria-expanded="' + !!keadaan.katalogBuka + '">' +
+      (keadaan.katalogBuka ? 'Tutup daftar tipe' : 'Semua tipe notulen (' + r.templates.length + ')') + '</button></div>' +
+      (terpilih && !keadaan.katalogBuka ? '<div class="info-tipe"><b>' + aman(terpilih.nama) + '</b>: ' + aman(terpilih.deskripsi) +
+        (terpilih.cocok_untuk && terpilih.cocok_untuk.length ? ' <span class="keterangan">Biasanya untuk: ' + terpilih.cocok_untuk.map(aman).join('; ') + '.</span>' : '') + '</div>' : '') +
+      (keadaan.katalogBuka ? gambarKatalog(r) : '');
 
     var ring = keadaan.ringkasan;
     var namaTemplate = (r.templates.filter(function (t) { return t.kode === keadaan.template; })[0] || {}).nama || '';
@@ -1494,7 +1575,9 @@
       bukaRapat(id).then(function () { if (temu) lompatKe(temu.waktu); });
     },
     tab: function (el) { keadaan.tab = el.dataset.tab; gambarUtama(); },
+    ubahKatalog: function () { keadaan.katalogBuka = !keadaan.katalogBuka; gambarUtama(); },
     pilihTemplate: function (el) {
+      keadaan.katalogBuka = false;
       keadaan.template = el.dataset.kode;
       muatRingkasan().then(gambarUtama);
       gambarUtama();
@@ -1829,6 +1912,14 @@
         selesaiRekam(h.rapat_id);
       });
     },
+    jedaRekam: function () {
+      var dijeda = document.body.classList.contains('dijeda');
+      (dijeda ? api.lanjut_rekam() : api.jeda_rekam()).then(function (h) {
+        if (!h.ok) { beriTahu(h.pesan); return; }
+        terapkanJeda(h.dijeda);
+        if (!MINI) beriTahu(h.dijeda ? 'Rekaman dijeda.' : 'Merekam lagi.');
+      });
+    },
     bukaMini: function () { api.buka_mini(); },
     ciutkanMini: function () {
       modeMini = 'pil';
@@ -1936,6 +2027,7 @@
       gambar();
       api.ambil_pengaturan().then(function (a) { keadaan.atur = a; catatAwan(a); gambarUtama(); });
       if (keadaan.bagianAtur === 'simpan') periksaAudioLama();
+      if (keadaan.bagianAtur === 'perangkat') muatPerangkat();
     },
     keluarPengaturan: function () {
       keadaan.layar = keadaan.layarSebelum && keadaan.layarSebelum !== 'pengaturan' ? keadaan.layarSebelum : 'beranda';
@@ -1947,6 +2039,24 @@
       keadaan.ubahIstilah = null;
       gambar();
       if (keadaan.bagianAtur === 'simpan') periksaAudioLama();
+      if (keadaan.bagianAtur === 'perangkat') muatPerangkat();
+    },
+    terapkanSaran: function (el) {
+      var x = keadaan.perangkat && keadaan.perangkat.saran[Number(el.dataset.i)];
+      if (!x || !x.atur) return;
+      el.disabled = true;
+      api.simpan_pengaturan(x.atur).then(function (h) {
+        if (terimaPengaturan(h, 'Pengaturan diubah: ' + x.judul + '.')) muatPerangkat();
+      });
+    },
+    gantiModelUsang: function (el) {
+      api.ganti_model_usang(el.dataset.kode).then(function (h) {
+        if (!h.ok) { beriTahu(h.pesan); return; }
+        return segarkanAtur('Model diganti.');
+      });
+    },
+    abaikanModelUsang: function (el) {
+      api.abaikan_model_usang(el.dataset.kode).then(function () { return segarkanAtur('Model dibiarkan. Spanduk ini tidak muncul lagi.'); });
     },
     bersihkanSementara: function (el) {
       el.disabled = true;
@@ -2337,7 +2447,7 @@
     var s = keadaan.rekam || {};
     var bisaMini = !keadaan.infoRekam || keadaan.infoRekam.jendela_mini;
     return '<div class="layar-rekam muncul">' +
-      '<div class="baris-rekam"><span class="lencana-rekam"><span class="titik-denyut"></span>Merekam mikrofon dan audio sistem</span>' +
+      '<div class="baris-rekam"><span class="lencana-rekam"><span class="titik-denyut"></span><span class="teks-rec" data-pesan="1">Merekam mikrofon dan audio sistem</span></span>' +
       '<span class="keterangan">Tanpa bot. Peserta Zoom tidak melihat apa pun.</span></div>' +
       '<section class="kartu kartu-rekam"><span class="keterangan">Judul rapat</span><h1 id="judulSedangRekam">' + aman(s.judul || '') + '</h1>' +
       '<div class="timer" id="timer" aria-live="off">' + aman(s.waktu || '00:00') + '</div>' +
@@ -2352,7 +2462,8 @@
       '<input id="catatanRekam" class="isian" placeholder="Misalnya: data dikirim hari Jumat"></div>' +
       '<button type="button" class="tombol-garis" data-aksi="simpanCatatan">Simpan catatan</button></div>' +
       '<div id="daftarMomen" class="daftar-momen"></div></section>' +
-      '<div class="aksi-rekam"><button type="button" class="tombol-gelap besar" data-aksi="stopRekam"><span class="kotak-stop"></span>Stop dan simpan</button>' +
+      '<div class="aksi-rekam"><button type="button" class="tombol-garis besar" data-aksi="jedaRekam" data-label="1">' + ikon.jeda + 'Jeda</button>' +
+      '<button type="button" class="tombol-gelap besar" data-aksi="stopRekam"><span class="kotak-stop"></span>Stop dan simpan</button>' +
       (bisaMini ? '<button type="button" class="tombol-garis besar" data-aksi="bukaMini">' + ikonMini + 'Jendela mini (tetap di atas Zoom)</button>' : '') +
       '</div></div>';
   }
@@ -2369,6 +2480,24 @@
     }).join('') : '';
   }
 
+  // Tampilan saat rekaman dijeda: titik berhenti berdenyut, tulisan "Dijeda", tombol berganti menjadi Lanjutkan
+  function terapkanJeda(dijeda) {
+    document.body.classList.toggle('dijeda', dijeda);
+    Array.prototype.forEach.call(document.querySelectorAll('.teks-rec'), function (el) {
+      el.textContent = el.dataset.pesan
+        ? (dijeda ? 'Dijeda. Suara tidak direkam.' : 'Merekam mikrofon dan audio sistem')
+        : (dijeda ? 'JEDA' : 'REC');
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-aksi="jedaRekam"]'), function (b) {
+      if (b.dataset.status === String(dijeda)) return;  // jangan menggambar ulang tombol setiap 0,3 detik
+      b.dataset.status = String(dijeda);
+      var nama = dijeda ? 'Lanjutkan merekam' : 'Jeda rekaman';
+      b.innerHTML = (dijeda ? ikon.putar : ikon.jeda) + (b.dataset.label ? (dijeda ? 'Lanjutkan' : 'Jeda') : '');
+      b.setAttribute('aria-label', nama);
+      b.title = nama;
+    });
+  }
+
   // Perbarui angka dan meter tanpa menggambar ulang halaman, supaya ketikan catatan tidak terganggu
   function perbaruiRekam(s, paksa) {
     var timer = document.getElementById('timer');
@@ -2380,7 +2509,8 @@
     var p = document.getElementById('peringatanMik');
     if (p) p.hidden = !s.mikrofon_diam;
     var judul = document.getElementById('judulJendela');
-    if (judul && keadaan.layar === 'rekam') { judul.textContent = 'Merekam ' + s.waktu; kirimJudulJendela(); }
+    if (judul && keadaan.layar === 'rekam') { judul.textContent = (s.dijeda ? 'Dijeda ' : 'Merekam ') + s.waktu; kirimJudulJendela(); }
+    terapkanJeda(!!s.dijeda);
     var tombolTanda = document.getElementById('jumlahTanda');
     if (tombolTanda) tombolTanda.textContent = s.momen.length;
     if (paksa || s.momen.length !== jumlahMomenTergambar) gambarDaftarMomen(s.momen);
@@ -2395,6 +2525,7 @@
     var el = document.getElementById('mini');
     document.body.classList.toggle('pil', modeMini === 'pil' && s.merekam);
     if (!s.merekam) {
+      document.body.classList.remove('dijeda');
       el.innerHTML = '<div class="mini-selesai">Rekaman selesai. Simak sedang memprosesnya.</div>';
       return;
     }
@@ -2402,14 +2533,15 @@
       // Pil kecil: tanda rekam tetap terlihat; klik untuk membuka jendela mini lagi
       if (!document.querySelector('.tombol-pil')) {
         el.innerHTML = '<button type="button" class="tombol-pil" data-aksi="lebarkanMini" title="Buka jendela mini" aria-label="Sedang merekam. Buka jendela mini">' +
-          '<span class="titik-denyut"></span><span class="label-rec">REC</span><b id="timer" class="timer-mini">00:00</b></button>';
+          '<span class="titik-denyut"></span><span class="label-rec teks-rec">REC</span><b id="timer" class="timer-mini">00:00</b></button>';
       }
       var t = document.getElementById('timer');
       if (t) t.textContent = s.waktu;
+      terapkanJeda(!!s.dijeda);
       return;
     }
     if (!document.querySelector('.mini-aksi')) {
-      el.innerHTML = '<div class="mini-atas"><span class="lencana-rec pywebview-drag-region"><span class="titik-denyut"></span>REC</span>' +
+      el.innerHTML = '<div class="mini-atas"><span class="lencana-rec pywebview-drag-region"><span class="titik-denyut"></span><span class="teks-rec">REC</span></span>' +
         '<b id="timer" class="timer-mini pywebview-drag-region">00:00</b>' +
         '<span class="judul-mini pywebview-drag-region">' + aman(s.judul) + '</span>' +
         '<button type="button" class="tombol-kecil ikon" data-aksi="ciutkanMini" aria-label="Kecilkan menjadi tanda REC" title="Kecilkan menjadi tanda REC">' + ikonCiut + '</button>' +
@@ -2417,6 +2549,7 @@
         '<div class="mini-meter"><div class="bilah-meter"><div id="meterMik" class="isi-meter hijau"></div></div>' +
         '<div class="bilah-meter"><div id="meterSistem" class="isi-meter"></div></div></div>' +
         '<div class="mini-aksi"><button type="button" class="tombol-utama" data-aksi="tandaiMomen">' + ikonTanda + 'Tandai (<span id="jumlahTanda">0</span>)</button>' +
+        '<button type="button" class="tombol-garis stop-mini" data-aksi="jedaRekam" aria-label="Jeda rekaman" title="Jeda rekaman">' + ikon.jeda + '</button>' +
         '<button type="button" class="tombol-gelap stop-mini" data-aksi="stopRekam" aria-label="Stop dan simpan" title="Stop dan simpan"><span class="kotak-stop"></span></button></div>' +
         '<div id="peringatanMik" class="mini-peringatan" hidden>Mikrofon belum menangkap suara</div>';
     }
@@ -2424,6 +2557,7 @@
   }
 
   function selesaiRekam(rapatId) {
+    document.body.classList.remove('dijeda');
     keadaan.rekamAktif = false;
     keadaan.rekam = null;
     keadaan.layar = 'rapat';

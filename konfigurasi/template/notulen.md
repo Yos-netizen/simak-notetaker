@@ -1,5 +1,7 @@
 ---
 nama: Notulen
+kategori: Resmi
+cocok_untuk: Rapat organisasi, yayasan, atau pengurus; Rapat yang notulennya diarsipkan atau ditandatangani; Rapat dengan agenda dan keputusan bernomor
 deskripsi: Notulen resmi untuk organisasi mana pun: agenda, keputusan bernomor, tabel tindak lanjut, hal yang belum jelas, dan catatan kerahasiaan
 bagian: Identitas Rapat, Ringkasan per Agenda, Keputusan, Tindak Lanjut, Hal yang Belum Jelas, Catatan Kerahasiaan
 ---

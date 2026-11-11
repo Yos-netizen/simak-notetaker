@@ -1,5 +1,7 @@
 ---
 nama: Wawancara atau diskusi
+kategori: Percakapan dan belajar
+cocok_untuk: Wawancara narasumber; Diskusi kelompok terarah; Riset atau penggalian cerita
 deskripsi: Wawancara, diskusi kelompok, atau seminar: tema utama, kutipan penting, dan tindak lanjut
 bagian: Tema Utama, Kutipan Penting, Tindak Lanjut
 ---

@@ -56,9 +56,28 @@ class PenulisJalur:
         self.rms = 0.0  # kekerasan rata-rata blok terakhir, 0 sampai 1
         self.t0 = None
         self.kunci = threading.Lock()
+        self.jeda_mulai = None  # jam saat dijeda; None bila sedang merekam
+        self.jeda_total = 0.0  # jumlah detik yang sudah dijeda
 
     def mulai(self, t0):
         self.t0 = t0
+
+    @property
+    def dijeda(self):
+        return self.jeda_mulai is not None
+
+    def jeda(self):
+        """Berhenti menulis. Suara yang datang selama dijeda dibuang, bukan diisi hening."""
+        with self.kunci:
+            if self.jeda_mulai is None:
+                self.jeda_mulai = self.jam()
+                self.level = self.rms = 0.0
+
+    def lanjut(self):
+        with self.kunci:
+            if self.jeda_mulai is not None:
+                self.jeda_total += self.jam() - self.jeda_mulai
+                self.jeda_mulai = None
 
     def _hening(self, jumlah_frame):
         if jumlah_frame > 0:
@@ -66,9 +85,13 @@ class PenulisJalur:
             self.ditulis += jumlah_frame
 
     def terima(self, data, jumlah_frame):
+        """Tulis satu blok. Mengembalikan False bila dibuang karena sedang dijeda."""
         with self.kunci:
+            if self.jeda_mulai is not None:
+                return False
             if self.isi_celah:
-                harapan = int((self.jam() - self.t0) * self.laju) - jumlah_frame
+                # Waktu jeda tidak dihitung: file hanya berisi waktu yang direkam
+                harapan = int((self.jam() - self.t0 - self.jeda_total) * self.laju) - jumlah_frame
                 if harapan - self.ditulis > self.laju // 10:
                     self._hening(harapan - self.ditulis)
             self.wav.writeframes(data)
@@ -77,6 +100,7 @@ class PenulisJalur:
             if sampel:
                 self.level = max(abs(min(sampel)), max(sampel)) / 32767
                 self.rms = math.sqrt(sum(s * s for s in sampel) / len(sampel)) / 32767
+            return True
 
     def selesai(self, total_detik):
         with self.kunci:
@@ -247,14 +271,44 @@ class Perekam:
         self.t0 = None
         self.pemantau = None
         self.nama_perangkat = {}
+        self.jeda_sejak = None  # jam saat dijeda; None bila sedang merekam
+        self.jeda_total = 0.0  # jumlah detik yang sudah dijeda
 
     @property
     def merekam(self):
         return self.t0 is not None
 
     @property
+    def dijeda(self):
+        return self.jeda_sejak is not None
+
+    @property
     def detik_berjalan(self):
-        return time.monotonic() - self.t0 if self.t0 else 0.0
+        """Lama rekaman yang sungguh tersimpan: waktu jeda tidak dihitung."""
+        if not self.t0:
+            return 0.0
+        sampai = self.jeda_sejak if self.dijeda else time.monotonic()
+        return sampai - self.t0 - self.jeda_total
+
+    def jeda(self):
+        """Hentikan penulisan kedua jalur sementara. Aman dipanggil dua kali."""
+        if not self.merekam:
+            raise RuntimeError("Perekam tidak sedang berjalan")
+        if self.dijeda:
+            return
+        self.jeda_sejak = time.monotonic()
+        for penulis in self.jalur.values():
+            penulis.jeda()
+
+    def lanjut(self):
+        if not self.merekam:
+            raise RuntimeError("Perekam tidak sedang berjalan")
+        if not self.dijeda:
+            return
+        self.jeda_total += time.monotonic() - self.jeda_sejak
+        self.jeda_sejak = None
+        for penulis in self.jalur.values():
+            penulis.lanjut()
 
     def level(self, nama):
         j = self.jalur.get(nama)
@@ -279,8 +333,7 @@ class Perekam:
         penulis = PenulisJalur(path, perangkat["maxInputChannels"], int(perangkat["defaultSampleRate"]), isi_celah)
 
         def terima(data, jumlah_frame, info, status):
-            penulis.terima(data, jumlah_frame)
-            if nama == "mikrofon":
+            if penulis.terima(data, jumlah_frame) and nama == "mikrofon":
                 self.pemantau.catat(data)
             return (None, pa.paContinue)
 
@@ -315,15 +368,16 @@ class Perekam:
             self._tutup_semua()
             raise
         self.t0 = time.monotonic()
+        self.jeda_sejak, self.jeda_total = None, 0.0
         for nama, penulis in self.jalur.items():
             penulis.mulai(self.t0)
             self.stream[nama].start_stream()
 
     def berhenti(self):
-        """Hentikan rekaman, tutup file, kembalikan durasi dalam detik."""
+        """Hentikan rekaman, tutup file, kembalikan durasi dalam detik (tanpa waktu jeda)."""
         if not self.merekam:
             raise RuntimeError("Perekam tidak sedang berjalan")
-        total = time.monotonic() - self.t0
+        total = self.detik_berjalan
         for s in self.stream.values():
             s.stop_stream()
             s.close()
@@ -346,3 +400,4 @@ class Perekam:
         self.stream = {}
         self.jalur = {}
         self.t0 = None
+        self.jeda_sejak, self.jeda_total = None, 0.0

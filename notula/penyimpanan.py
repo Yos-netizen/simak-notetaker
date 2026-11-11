@@ -271,6 +271,38 @@ class Penyimpanan:
                     (rapat_id, label, nama),
                 )
 
+    def catat_pemakaian(self, rapat_id, catatan):
+        """Simpan catatan pemakaian AI (daftar dict: sumber, layanan, model, token_masuk, token_keluar, detik).
+        Hanya angka dan nama model; tidak pernah teks rapat."""
+        if not catatan:
+            return
+        sekarang = datetime.now().isoformat(timespec="seconds")
+        with self.db:
+            self.db.executemany(
+                "INSERT INTO pemakaian (rapat_id, dibuat, sumber, layanan, model, token_masuk, token_keluar, detik) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                [(rapat_id, sekarang, c["sumber"], c["layanan"], c["model"], int(c.get("token_masuk") or 0),
+                  int(c.get("token_keluar") or 0), float(c.get("detik") or 0)) for c in catatan])
+
+    def ringkas_pemakaian(self, bulan=None):
+        """Total per layanan dan model untuk satu bulan ('YYYY-MM', bawaan bulan ini), plus kecepatan nyata (token/detik)."""
+        bulan = bulan or datetime.now().strftime("%Y-%m")
+        baris = self.db.execute(
+            "SELECT sumber, layanan, model, COUNT(*), SUM(token_masuk), SUM(token_keluar), SUM(detik) FROM pemakaian "
+            "WHERE substr(dibuat, 1, 7) = ? GROUP BY sumber, layanan, model ORDER BY SUM(token_masuk + token_keluar) DESC",
+            (bulan,)).fetchall()
+        return [{"sumber": s, "layanan": l, "model": m, "panggilan": n, "token_masuk": tm or 0, "token_keluar": tk or 0,
+                 "detik": round(d or 0.0, 1), "token_per_detik": round(tk / d, 1) if d and tk else 0.0}
+                for s, l, m, n, tm, tk, d in baris]
+
+    def kecepatan_lokal(self, batas=30):
+        """Median token keluar per detik dari panggilan AI laptop terakhir; None bila belum ada data cukup (minimal 3)."""
+        baris = self.db.execute(
+            "SELECT token_keluar, detik FROM pemakaian WHERE sumber = 'lokal' AND detik > 0 AND token_keluar >= 50 "
+            "ORDER BY id DESC LIMIT ?", (batas,)).fetchall()
+        laju = sorted(tk / d for tk, d in baris)
+        return round(laju[len(laju) // 2], 1) if len(laju) >= 3 else None
+
     def simpan_sidik(self, rapat_id, sidik):
         """Sidik suara rata-rata tiap label hasil pemisahan ({label: vektor}); mengganti yang lama."""
         import numpy as np

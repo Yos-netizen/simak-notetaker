@@ -22,6 +22,7 @@ from notula.ai_lokal import AITidakTersedia
 from notula.ai_lokal import Dibatalkan as DibatalkanAI
 from notula.penyimpanan import Penyimpanan
 from notula.pembicara import JENIS_CAMPURAN
+from notula.pemakaian import bungkus
 from notula.ringkasan import buat_bab, buat_ringkasan, sarankan_template, usulkan_istilah
 from notula.template import ALIAS, ambil_template
 from notula.transkripsi import Dibatalkan as DibatalkanTranskrip
@@ -250,7 +251,14 @@ class Antrean:
         if not segmen:
             simpan.perbarui_antrean(rapat_id, hasil={"catatan": "Tidak ada ucapan, ringkasan tidak dibuat"})
             return
-        ai = self.buat_ai()
+        ai = bungkus(self.buat_ai())
+        try:
+            self._ringkas_dengan(simpan, rapat_id, ai, kemajuan, batal)
+        finally:  # token yang sudah terpakai tetap dicatat walau pekerjaan gagal atau dibatalkan
+            simpan.catat_pemakaian(rapat_id, ai.kosongkan())
+
+    def _ringkas_dengan(self, simpan, rapat_id, ai, kemajuan, batal):
+        segmen = simpan.segmen_bernama(rapat_id)
         # Rapat Rahasia tidak pernah ke awan: dikunci di sini, sebelum ada panggilan apa pun ke AI
         if simpan.ambil_rapat(rapat_id).rahasia and hasattr(ai, "hanya_lokal"):
             ai.hanya_lokal()

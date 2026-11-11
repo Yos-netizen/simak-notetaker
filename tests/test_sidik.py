@@ -37,7 +37,7 @@ def rapat(simpan, judul, jam, sidik, nama=None):
 
 
 def test_migrasi_membuat_tabel_sidik(simpan):
-    assert migrasi.versi(simpan.db) == migrasi.VERSI_TERBARU == 4
+    assert migrasi.versi(simpan.db) == migrasi.VERSI_TERBARU == 5
     assert simpan.db.execute("SELECT COUNT(*) FROM sidik_pembicara").fetchone() == (0,)
 
 

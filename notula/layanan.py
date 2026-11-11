@@ -23,14 +23,14 @@ POLA_MODEL_AWAN = re.compile(r"[A-Za-z0-9._:/\-]{3,80}")
 # Urutan ini juga urutan tampil di Pengaturan. 'harga' sengaja umum: harga berubah, cek di situs layanan.
 LAYANAN = {
     "gemini": {"nama": "Gemini (Google)", "jenis": "gemini", "alamat": "https://generativelanguage.googleapis.com",
-               "model": "gemini-2.5-flash", "situs": "aistudio.google.com/apikey",
+               "model": "gemini-3.6-flash", "situs": "aistudio.google.com/apikey",
                "harga": "Ada jalur gratis dengan batas harian.",
                "catatan": "Pada jalur gratis Google AI Studio, isi yang dikirim bisa dipakai Google untuk meningkatkan produknya."},
-    "openai": {"nama": "OpenAI", "jenis": "openai", "alamat": "https://api.openai.com/v1", "model": "gpt-4o-mini", "suara_model": "whisper-1",
+    "openai": {"nama": "OpenAI", "jenis": "openai", "alamat": "https://api.openai.com/v1", "model": "gpt-6.1-terra", "suara_model": "whisper-1",
                "situs": "platform.openai.com/api-keys", "harga": "Berbayar sesuai pemakaian."},
     "claude": {"nama": "Claude (Anthropic)", "jenis": "anthropic", "alamat": "https://api.anthropic.com", "model": "claude-haiku-5-5",
                "situs": "console.anthropic.com/settings/keys", "harga": "Berbayar sesuai pemakaian."},
-    "deepseek": {"nama": "DeepSeek", "jenis": "openai", "alamat": "https://api.deepseek.com", "model": "deepseek-chat",
+    "deepseek": {"nama": "DeepSeek", "jenis": "openai", "alamat": "https://api.deepseek.com", "model": "deepseek-flash",
                  "situs": "platform.deepseek.com/api_keys", "harga": "Berbayar, umumnya murah.", "catatan": "Server DeepSeek berada di Tiongkok."},
     "qwen": {"nama": "Qwen (Alibaba Cloud)", "jenis": "openai",
              "alamat": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", "model": "qwen-plus",
@@ -47,6 +47,28 @@ LAYANAN = {
     "lainnya": {"nama": "Layanan lain (kompatibel OpenAI)", "jenis": "openai", "alamat": "", "model": "",
                 "situs": "", "harga": "Isi alamat dan nama model dari layanan Anda."},
 }
+
+
+# Model yang sudah dihentikan layanannya: {kode: {model_lama: (pengganti, alasan)}}. Hanya yang terbukti dari dokumentasi
+# resmi layanan (dicek 10-11-2026). Simak tidak mengganti sendiri: Pengaturan menampilkan spanduk, pemakai yang memutuskan.
+MODEL_USANG = {
+    "gemini": {
+        "gemini-2.5-flash": ("gemini-3.6-flash",
+                             "Google menghentikan model ini. Mulai 1 Desember 2026 permintaan dialihkan otomatis ke gemini-3.5-flash-lite."),
+    },
+}
+
+
+def model_usang(kode, atur=None):
+    """Keterangan bila model yang dipakai sudah usang dan pemakai belum memilih Biarkan; selain itu None."""
+    atur = atur or pengaturan.baca()
+    if kode not in LAYANAN:
+        return None
+    pakai = model_layanan(kode, atur)
+    info = MODEL_USANG.get(kode, {}).get(pakai)
+    if info is None or f"{kode}:{pakai}" in (atur.get("model_usang_diabaikan") or []):
+        return None
+    return {"model": pakai, "pengganti": info[0], "alasan": info[1]}
 
 
 def nama_layanan(kode):

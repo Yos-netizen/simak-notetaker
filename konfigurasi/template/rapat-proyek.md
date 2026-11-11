@@ -1,5 +1,7 @@
 ---
 nama: Rapat proyek
+kategori: Kerja tim
+cocok_untuk: Rapat mingguan tim; Pantauan kemajuan program atau proyek; Rapat koordinasi panitia
 deskripsi: Rapat kemajuan proyek atau tim: apa yang sudah selesai, hambatan, keputusan, dan tugas berikutnya
 bagian: Kemajuan, Hambatan, Keputusan, Tindak Lanjut
 ---

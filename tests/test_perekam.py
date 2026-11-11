@@ -1,5 +1,6 @@
 import math
 import struct
+import types
 import wave
 
 import numpy as np
@@ -78,6 +79,97 @@ def test_jalur_mikrofon_tidak_diisi_celah(tmp_path):
     jam.sekarang = 3.0
     p.terima(blok_sinus(1600), 1600)
     assert p.ditulis == 1600
+
+
+def test_suara_saat_dijeda_dibuang_dan_waktu_jeda_tidak_diisi_hening(tmp_path):
+    """Jeda 60 detik di tengah: file tidak berisi hening 60 detik, dan blok yang datang saat jeda tidak ditulis."""
+    jam = JamPalsu()
+    p = PenulisJalur(tmp_path / "s.wav", 1, LAJU, isi_celah=True, jam=jam)
+    p.mulai(0.0)
+    jam.sekarang = 0.1
+    assert p.terima(blok_sinus(1600), 1600) is True
+    p.jeda()
+    assert p.dijeda
+    jam.sekarang = 30.0
+    assert p.terima(blok_sinus(1600), 1600) is False, "blok saat jeda dibuang"
+    assert p.level == 0.0 and p.rms == 0.0, "meter kembali ke nol saat jeda"
+    jam.sekarang = 60.1
+    p.lanjut()
+    assert not p.dijeda and p.jeda_total == pytest.approx(60.0)
+    jam.sekarang = 60.2
+    assert p.terima(blok_sinus(1600), 1600) is True
+    assert p.ditulis == 3200, "dua blok, tanpa hening dari waktu jeda"
+    assert p.selesai(0.2) == pytest.approx(0.2)
+    assert baca_wav(tmp_path / "s.wav")[2] == 3200
+
+
+def test_hening_asli_sebelum_dan_sesudah_jeda_tetap_diisi(tmp_path):
+    """Loopback diam 2 detik setelah lanjut: celah itu nyata, jadi tetap diisi, tetapi jeda tidak ikut."""
+    jam = JamPalsu()
+    p = PenulisJalur(tmp_path / "s.wav", 1, LAJU, isi_celah=True, jam=jam)
+    p.mulai(0.0)
+    jam.sekarang = 1.0
+    p.jeda()
+    jam.sekarang = 11.0
+    p.lanjut()  # 10 detik dijeda
+    jam.sekarang = 13.1  # 2,1 detik aktif sejak lanjut, tanpa data
+    p.terima(blok_sinus(1600), 1600)
+    assert abs(p.ditulis - int(3.1 * LAJU)) <= 1, "1 detik sebelum jeda + 2,1 detik sesudahnya (selisih 1 frame karena pembulatan)"
+
+
+def test_jeda_dua_kali_tidak_menghitung_ganda(tmp_path):
+    jam = JamPalsu()
+    p = PenulisJalur(tmp_path / "m.wav", 1, LAJU, isi_celah=False, jam=jam)
+    p.mulai(0.0)
+    jam.sekarang = 1.0
+    p.jeda()
+    jam.sekarang = 3.0
+    p.jeda()  # tombol ditekan lagi: tetap jeda yang sama sejak detik 1
+    jam.sekarang = 5.0
+    p.lanjut()
+    p.lanjut()
+    assert p.jeda_total == pytest.approx(4.0)
+
+
+def test_perekam_detik_berjalan_tidak_menghitung_jeda(monkeypatch):
+    jam = JamPalsu()
+    monkeypatch.setattr("notula.perekam.time", types.SimpleNamespace(monotonic=jam))
+    perekam = Perekam()
+    perekam.t0 = 100.0  # seolah sudah mulai merekam
+    jam.sekarang = 110.0
+    assert perekam.detik_berjalan == pytest.approx(10.0)
+    perekam.jeda()
+    jam.sekarang = 150.0
+    assert perekam.dijeda and perekam.detik_berjalan == pytest.approx(10.0), "waktu berhenti saat jeda"
+    perekam.jeda()  # aman dipanggil dua kali
+    perekam.lanjut()
+    jam.sekarang = 155.0
+    assert not perekam.dijeda and perekam.detik_berjalan == pytest.approx(15.0), "40 detik jeda tidak dihitung"
+
+
+def test_perekam_jeda_menjeda_kedua_jalur(monkeypatch, tmp_path):
+    jam = JamPalsu()
+    monkeypatch.setattr("notula.perekam.time", types.SimpleNamespace(monotonic=jam))
+    perekam = Perekam()
+    perekam.t0 = 0.0
+    perekam.jalur = {"mikrofon": PenulisJalur(tmp_path / "m.wav", 1, LAJU, False, jam),
+                     "sistem": PenulisJalur(tmp_path / "s.wav", 1, LAJU, True, jam)}
+    for j in perekam.jalur.values():
+        j.mulai(0.0)
+    perekam.jeda()
+    assert all(j.dijeda for j in perekam.jalur.values())
+    perekam.lanjut()
+    assert not any(j.dijeda for j in perekam.jalur.values())
+    for j in perekam.jalur.values():
+        j.wav.close()
+
+
+def test_perekam_jeda_menolak_bila_tidak_merekam():
+    perekam = Perekam()
+    with pytest.raises(RuntimeError):
+        perekam.jeda()
+    with pytest.raises(RuntimeError):
+        perekam.lanjut()
 
 
 def test_celah_kecil_tidak_diisi(tmp_path):

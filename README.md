@@ -15,6 +15,25 @@ python -m venv .venv
 Tes: `.venv\Scripts\python -m pytest`.
 Model suara (Whisper, pemisah pembicara) diunduh lewat tombol di Simak setelah persetujuan.
 
+## Tipe notulen
+Tiap tipe adalah satu berkas Markdown di `konfigurasi\template`. Di halaman rapat, tombol
+"Semua tipe notulen" menampilkan katalog: kategori, penjelasan, contoh pemakaian, dan isinya.
+Untuk menambah tipe sendiri, salin berkas yang ada dan ubah keterangan di bagian atasnya:
+
+```
+---
+nama: Nama tipe
+kategori: Kerja tim
+cocok_untuk: Contoh pemakaian satu; Contoh pemakaian dua
+deskripsi: Satu kalimat tentang isi notulen
+bagian: Judul Satu, Judul Dua, Tindak Lanjut
+---
+(perintah untuk AI dan format keluaran, judul bagian ditulis dengan ## )
+```
+
+Kategori yang dikenal: Umum, Resmi, Kerja tim, Hubungan eksternal, Percakapan dan belajar.
+Rujukan waktu `[mm:ss]` di Keputusan dan Tindak Lanjut diperiksa otomatis.
+
 ## Layanan awan dan kunci
 Pilihan, bawaan mati. Yang butuh kunci milik Anda: Gemini, OpenAI, DeepSeek, Qwen, OpenRouter,
 Groq, Mistral, Claude (Anthropic), dan layanan lain kompatibel OpenAI. Kunci dimasukkan di

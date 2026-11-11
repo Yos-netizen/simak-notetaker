@@ -19,22 +19,23 @@
   var kamus = [{ benar: 'PRK', arti: 'Pekan Raya Komunitas', salah: 'pe er ka' }, { benar: 'Dania', arti: '', salah: '' }];
 
   var DAFTAR_LAYANAN = [
-    ['gemini', 'Gemini (Google)', 'aistudio.google.com/apikey', 'Ada jalur gratis dengan batas harian.', 'gemini-2.5-flash', 'Pada jalur gratis Google AI Studio, isi yang dikirim bisa dipakai Google untuk meningkatkan produknya.'],
-    ['openai', 'OpenAI', 'platform.openai.com/api-keys', 'Berbayar sesuai pemakaian.', 'gpt-4o-mini', ''],
+    ['gemini', 'Gemini (Google)', 'aistudio.google.com/apikey', 'Ada jalur gratis dengan batas harian.', 'gemini-3.6-flash', 'Pada jalur gratis Google AI Studio, isi yang dikirim bisa dipakai Google untuk meningkatkan produknya.'],
+    ['openai', 'OpenAI', 'platform.openai.com/api-keys', 'Berbayar sesuai pemakaian.', 'gpt-6.1-terra', ''],
     ['claude', 'Claude (Anthropic)', 'console.anthropic.com/settings/keys', 'Berbayar sesuai pemakaian.', 'claude-haiku-5-5', ''],
-    ['deepseek', 'DeepSeek', 'platform.deepseek.com/api_keys', 'Berbayar, umumnya murah.', 'deepseek-chat', 'Server DeepSeek berada di Tiongkok.'],
+    ['deepseek', 'DeepSeek', 'platform.deepseek.com/api_keys', 'Berbayar, umumnya murah.', 'deepseek-flash', 'Server DeepSeek berada di Tiongkok.'],
     ['qwen', 'Qwen (Alibaba Cloud)', 'modelstudio.console.alibabacloud.com', 'Berbayar; akun baru kadang dapat kuota gratis.', 'qwen-plus', 'Alibaba Cloud memproses data di luar Indonesia.'],
     ['openrouter', 'OpenRouter', 'openrouter.ai/keys', 'Satu kunci untuk banyak model, bayar sesuai pemakaian.', 'deepseek/deepseek-chat', 'OpenRouter meneruskan isi rapat ke penyedia model yang Anda pilih.'],
     ['groq', 'Groq', 'console.groq.com/keys', 'Ada jalur gratis dengan batas.', 'llama-3.3-70b-versatile', ''],
     ['mistral', 'Mistral', 'console.mistral.ai/api-keys', 'Berbayar; ada jalur gratis terbatas.', 'mistral-small-latest', ''],
     ['lainnya', 'Layanan lain (kompatibel OpenAI)', '', 'Isi alamat dan nama model dari layanan Anda.', '', '']
   ];
-  var awan = { kunci: {}, penyedia: 'lokal', setuju: {}, model: {}, alamat: '', suara: 'lokal', suaraSetuju: {}, modelSuara: {} };
+  var awan = { kunci: {}, penyedia: 'lokal', setuju: {}, model: /pratinjau=modelusang/.test(location.search) ? { gemini: 'gemini-2.5-flash' } : {}, diabaikan: false, alamat: '', suara: 'lokal', suaraSetuju: {}, modelSuara: {} };
   var SUARA = [['groq', 'Groq', 'whisper-large-v3-turbo'], ['openai', 'OpenAI', 'whisper-1']];
   function statusAwan() {
     var layanan = DAFTAR_LAYANAN.map(function (d) {
       return { kode: d[0], nama: d[1], situs: d[2], harga: d[3], model: awan.model[d[0]] || d[4], model_bawaan: d[4], catatan: d[5],
-        ada_kunci: !!awan.kunci[d[0]], dipilih: awan.penyedia === d[0], disetujui: !!awan.setuju[d[0]], alamat: d[0] === 'lainnya' ? awan.alamat : '' };
+        ada_kunci: !!awan.kunci[d[0]], dipilih: awan.penyedia === d[0], disetujui: !!awan.setuju[d[0]], alamat: d[0] === 'lainnya' ? awan.alamat : '',
+        model_usang: d[0] === 'gemini' && awan.model.gemini === 'gemini-2.5-flash' && !awan.diabaikan ? { model: 'gemini-2.5-flash', pengganti: 'gemini-3.6-flash', alasan: 'Google menghentikan model ini. Mulai 1 Desember 2026 permintaan dialihkan otomatis ke gemini-3.5-flash-lite.' } : null };
     });
     var dipilih = layanan.filter(function (x) { return x.kode === awan.penyedia; })[0];
     return { penyedia: awan.penyedia, nama_penyedia: dipilih ? dipilih.nama : 'AI di laptop', ada_kunci: !!(dipilih && dipilih.ada_kunci),
@@ -47,11 +48,11 @@
 
   function isiPengaturan() {
     atur.nama_pemilik = pemilik;
-    return { ok: true, nilai: Object.assign({ model_gemini: 'gemini-2.5-flash', ukuran_huruf: 'normal', kepadatan: 'nyaman', warna_aksen: 'oranye', lebar_transkrip: 'normal', gaya: 'bersih', kurangi_efek: false }, atur), awan: statusAwan(), kamus: kamus.slice(), folder_rekaman: 'data\\rekaman',
+    return { ok: true, nilai: Object.assign({ model_gemini: 'gemini-3.6-flash', ukuran_huruf: 'normal', kepadatan: 'nyaman', warna_aksen: 'oranye', lebar_transkrip: 'normal', gaya: 'bersih', kurangi_efek: false }, atur), awan: statusAwan(), kamus: kamus.slice(), folder_rekaman: 'data\\rekaman',
       disk: diskPenuh ? { gb: 1.2, jam_rekam: 0, kurang: true } : { gb: 182.4, jam_rekam: 130, kurang: false },
       penyimpanan: { audio: audioLamaDibuang ? [] : [{ rapat_id: 1, judul: 'Persiapan PRK', tanggal: '23 Okt 2026', mb: 167.3 }],
         audio_mb: audioLamaDibuang ? 0 : 167.3, cadangan: { jumlah: 2, mb: 0.1, lebih: 0 }, sementara: { jumlah: sementaraMB ? 6 : 0, mb: sementaraMB } },
-      pilihan: { template_bawaan: [{ kode: 'ringkasan-umum', nama: 'Ringkasan umum' }, { kode: 'notulen', nama: 'Notulen' }],
+      pilihan: { template_bawaan: TEMPLATE.map(function (t) { return { kode: t[0], nama: t[1], deskripsi: t[3], cocok_untuk: t[4] }; }),
         model_ai: ['qwen3.5:4b'], model_whisper: ['large-v3-turbo-int8'] } };
   }
   var WARNA = { 'Pengguna 1': '#1F2937', 'Pembicara 1': '#9A4507' };
@@ -68,9 +69,18 @@
     [47, 'Pengguna 1', 'Belum, itu kita bahas di rapat berikutnya saja.'],
     [54, 'Pembicara 1', 'Siap, saya catat sebagai hal yang belum selesai.']
   ];
+  // [kode, nama, kategori, deskripsi, cocok untuk, bagian]; mengikuti konfigurasi/template/*.md
   var TEMPLATE = [
-    ['ringkasan-umum', 'Ringkasan umum'], ['notulen', 'Notulen'], ['rapat-proyek', 'Rapat proyek'],
-    ['satu-lawan-satu', 'Satu lawan satu'], ['wawancara', 'Wawancara']
+    ['ringkasan-umum', 'Ringkasan umum', 'Umum', 'Ringkasan singkat untuk rapat apa pun: inti pembicaraan, poin penting, dan tindak lanjut', ['Rapat apa pun yang butuh ringkasan cepat', 'Bila ragu memilih tipe, mulai dari sini'], ['Ringkasan', 'Poin Penting', 'Tindak Lanjut']],
+    ['notulen', 'Notulen', 'Resmi', 'Notulen resmi untuk organisasi mana pun: agenda, keputusan bernomor, tabel tindak lanjut, hal yang belum jelas, dan catatan kerahasiaan', ['Rapat organisasi, yayasan, atau pengurus', 'Rapat yang notulennya diarsipkan atau ditandatangani'], ['Identitas Rapat', 'Ringkasan per Agenda', 'Keputusan', 'Tindak Lanjut', 'Hal yang Belum Jelas', 'Catatan Kerahasiaan']],
+    ['rapat-proyek', 'Rapat proyek', 'Kerja tim', 'Rapat kemajuan proyek atau tim: apa yang sudah selesai, hambatan, keputusan, dan tugas berikutnya', ['Rapat mingguan tim', 'Pantauan kemajuan program atau proyek'], ['Kemajuan', 'Hambatan', 'Keputusan', 'Tindak Lanjut']],
+    ['rapat-keputusan', 'Rapat pengambilan keputusan', 'Kerja tim', 'Rapat untuk memilih satu jalan dari beberapa opsi: masalahnya, opsi dan pertimbangannya, keputusan akhir, dan tugas', ['Memilih vendor, lokasi, atau tanggal acara', 'Menentukan anggaran atau jadwal'], ['Masalah yang Diputuskan', 'Opsi dan Pertimbangan', 'Keputusan', 'Tindak Lanjut']],
+    ['evaluasi-retrospektif', 'Evaluasi dan retrospektif', 'Kerja tim', 'Melihat ke belakang setelah kegiatan atau periode kerja: yang berjalan baik, yang perlu diperbaiki, pelajaran, dan perbaikan berikutnya', ['Evaluasi setelah acara atau kegiatan', 'Retrospektif bulanan atau akhir proyek'], ['Berjalan Baik', 'Perlu Diperbaiki', 'Pelajaran', 'Tindak Lanjut']],
+    ['curah-gagasan', 'Curah gagasan', 'Kerja tim', 'Sesi mengumpulkan ide: tujuan sesi, gagasan per tema, gagasan yang dipilih, dan langkah berikutnya', ['Merancang acara, kampanye, atau program baru', 'Mencari solusi masalah'], ['Tujuan', 'Gagasan', 'Gagasan Terpilih', 'Tindak Lanjut']],
+    ['mitra-donatur', 'Pertemuan dengan mitra atau donatur', 'Hubungan eksternal', 'Pertemuan dengan pihak luar yang mendukung atau bekerja sama: minat dan kebutuhan mereka, komitmen yang disebut, pertanyaan yang harus dijawab, dan langkah berikutnya', ['Pertemuan dengan donatur atau calon donatur', 'Presentasi proposal ke pemberi dana'], ['Minat dan Kebutuhan Pihak Luar', 'Komitmen yang Disebut', 'Pertanyaan yang Perlu Dijawab', 'Tindak Lanjut']],
+    ['satu-lawan-satu', 'Rapat satu lawan satu', 'Percakapan dan belajar', 'Percakapan dua orang, misalnya atasan dan staf: topik, umpan balik, dan kesepakatan', ['Percakapan atasan dengan staf', 'Sesi pendampingan atau mentoring'], ['Topik', 'Umpan Balik', 'Kesepakatan']],
+    ['wawancara', 'Wawancara atau diskusi', 'Percakapan dan belajar', 'Wawancara, diskusi kelompok, atau seminar: tema utama, kutipan penting, dan tindak lanjut', ['Wawancara narasumber', 'Diskusi kelompok terarah'], ['Tema Utama', 'Kutipan Penting', 'Tindak Lanjut']],
+    ['seminar-pelatihan', 'Seminar atau pelatihan', 'Percakapan dan belajar', 'Sesi belajar satu arah: materi pokok, istilah dan konsep, tanya jawab, dan hal yang perlu dipelajari sesudahnya', ['Webinar, seminar, atau kuliah umum', 'Pelatihan internal'], ['Materi Pokok', 'Istilah dan Konsep', 'Tanya Jawab', 'Tindak Lanjut']]
   ];
   var RINGKASAN = {
     notulen: [
@@ -159,7 +169,7 @@
 
   var tanpaAudio = {};
   var baruSet = { 1: true };  // rapat 1 baru selesai dan belum dibuka: titik hijau di daftar
-  var catatanAwan = { 1: 'Gemini gagal (Kuota harian jalur gratis Gemini habis (20 permintaan per hari untuk gemini-2.5-flash). Coba lagi sekitar 17 jam 47 menit lagi.). Dipakai AI di laptop.' };
+  var catatanAwan = { 1: 'Gemini gagal (Kuota harian jalur gratis Gemini habis (20 permintaan per hari untuk gemini-3.6-flash). Coba lagi sekitar 17 jam 47 menit lagi.). Dipakai AI di laptop.' };
 
   function rapat(id) {
     var r = RAPAT.filter(function (x) { return x.id === id; })[0];
@@ -181,7 +191,7 @@
       segmen: ada ? SEGMEN.map(function (s) { return { waktu: jam(s[0]), detik: s[0], label: s[1], nama: namaDari(s[1]), warna: WARNA[s[1]], teks: s[2] }; }) : [],
       templates: TEMPLATE.map(function (t) {
         var sudahDibuat = (id === 2 && ada && !!RINGKASAN[t[0]]) || !!(dibuat[id] && dibuat[id][t[0]]);
-        return { kode: t[0], nama: t[1], deskripsi: '', ada: sudahDibuat, disarankan: id === 2 && t[0] === 'notulen' };
+        return { kode: t[0], nama: t[1], kategori: t[2], deskripsi: t[3], cocok_untuk: t[4], bagian: t[5], ada: sudahDibuat, disarankan: id === 2 && t[0] === 'notulen' };
       }),
       template_awal: ada && id !== 3 ? 'notulen' : 'ringkasan-umum'
     });
@@ -193,9 +203,11 @@
   var nomorMomen = 1;
   function statusRekam() {
     if (!rekam) return { merekam: false };
-    var detik = (Date.now() - rekam.mulai) / 1000;
-    return { merekam: true, rapat_id: rekam.id, judul: rekam.judul, detik: detik, waktu: jam(Math.floor(detik)),
-      level_mikrofon: 0.3 + 0.3 * Math.abs(Math.sin(detik * 2.1)), level_sistem: 0.2 + 0.5 * Math.abs(Math.sin(detik * 1.3)),
+    var sampai = rekam.jedaSejak || Date.now();  // waktu jeda tidak dihitung, seperti perekam asli
+    var detik = (sampai - rekam.mulai - rekam.jedaTotal) / 1000;
+    return { merekam: true, dijeda: !!rekam.jedaSejak, rapat_id: rekam.id, judul: rekam.judul, detik: detik, waktu: jam(Math.floor(detik)),
+      level_mikrofon: rekam.jedaSejak ? 0 : 0.3 + 0.3 * Math.abs(Math.sin(detik * 2.1)),
+      level_sistem: rekam.jedaSejak ? 0 : 0.2 + 0.5 * Math.abs(Math.sin(detik * 1.3)),
       mikrofon_diam: false, momen: rekam.momen.slice() };
   }
 
@@ -208,8 +220,18 @@
     },
     mulai_rekam: function (judul) {
       if (rekam) return janji({ ok: false, pesan: 'Rekaman lain masih berjalan' });
-      rekam = { id: 4, judul: judul || 'Rapat baru', mulai: Date.now(), momen: [] };
+      rekam = { id: 4, judul: judul || 'Rapat baru', mulai: Date.now(), momen: [], jedaSejak: 0, jedaTotal: 0 };
       return janji({ ok: true, rapat_id: 4 });
+    },
+    jeda_rekam: function () {
+      if (!rekam) return janji({ ok: false, pesan: 'Tidak sedang merekam' });
+      if (!rekam.jedaSejak) rekam.jedaSejak = Date.now();
+      return janji({ ok: true, dijeda: true });
+    },
+    lanjut_rekam: function () {
+      if (!rekam) return janji({ ok: false, pesan: 'Tidak sedang merekam' });
+      if (rekam.jedaSejak) { rekam.jedaTotal += Date.now() - rekam.jedaSejak; rekam.jedaSejak = 0; }
+      return janji({ ok: true, dijeda: false });
     },
     status_rekam: function () { return janji(statusRekam()); },
     tandai_momen: function () {
@@ -245,12 +267,12 @@
 
   window.apiPratinjau = {
     // ?pratinjau=sambutan: sambutan pertama kali; ?pratinjau=aimati: Ollama mati sampai tombol Jalankan Ollama ditekan
-    info_aplikasi: function () { return janji({ nama: 'Simak', versi: '0.8.3', pemilik: pemilik, sambutan: sambutan, tema: atur.tema, tampilan: atur }); },
+    info_aplikasi: function () { return janji({ nama: 'Simak', versi: '0.9.0', pemilik: pemilik, sambutan: sambutan, tema: atur.tema, tampilan: atur }); },
     selesaikan_sambutan: function (baru) {
       if (!String(baru || '').trim()) return janji({ ok: false, pesan: 'Nama belum diisi.' });
       pemilik = String(baru).trim();
       sambutan = false;
-      return janji({ ok: true, nama: 'Simak', versi: '0.8.3', pemilik: pemilik, sambutan: false });
+      return janji({ ok: true, nama: 'Simak', versi: '0.9.0', pemilik: pemilik, sambutan: false });
     },
     mulai_coba_mikrofon: function () { mulaiCoba = Date.now(); return janji(tanpaMik ? { ok: false, pesan: 'Mikrofon tidak bisa dibuka.' } : { ok: true }); },
     level_coba_mikrofon: function () {
@@ -337,6 +359,16 @@
       return janji([{ rapat_id: 1, jumlah: cocok.length, waktu: jam(cocok[0][0]), cuplikan: cocok[0][2] }]);
     },
     status_awan: function () { return janji(statusAwan()); },
+    ganti_model_usang: function (kode) { awan.model[kode] = 'gemini-3.6-flash'; return janji(Object.assign({ ok: true }, statusAwan())); },
+    abaikan_model_usang: function () { awan.diabaikan = true; return janji(Object.assign({ ok: true }, statusAwan())); },
+    info_perangkat: function () {
+      return janji({ ok: true, kecepatan_lokal: 11.4, thread_whisper: 4,
+        spek: { sistem: 'Windows 11', cpu: 'Prosesor Contoh', cpu_logis: 8, ram_gb: 16, ram_tersedia_gb: 7.2, gpu: [{ nama: 'Grafis Terpadu Contoh', vram_gb: null }], disk_bebas_gb: 182.4 },
+        saran: [{ kode: 'mode_cepat', tingkat: 'saran', judul: 'Aktifkan mode cepat untuk transkrip', isi: 'RAM laptop ini terbatas. Mode cepat sekitar 30% lebih cepat dengan sekitar satu kata lebih banyak salah per seratus kata.', atur: { mode_cepat: true } },
+          { kode: 'ai_cepat', tingkat: 'info', judul: 'AI laptop cukup cepat: 11,4 token per detik', isi: 'Satu ringkasan sekitar satu menit.' }],
+        pemakaian: [{ sumber: 'lokal', layanan: 'lokal', model: 'qwen3.5:4b', panggilan: 12, token_masuk: 61200, token_keluar: 8400, detik: 740, token_per_detik: 11.4 },
+          { sumber: 'awan', layanan: 'gemini', model: 'gemini-3.6-flash', panggilan: 3, token_masuk: 18100, token_keluar: 2100, detik: 38, token_per_detik: 55.3 }] });
+    },
     tandai_dilihat: function (id) { delete baruSet[id]; return janji(true); },
     tutup_catatan_awan: function (id) { delete catatanAwan[id]; return janji(true); },
     ambil_pengaturan: function () { return janji(isiPengaturan()); },

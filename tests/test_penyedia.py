@@ -505,9 +505,9 @@ def test_openai_kompatibel_mengalir_memakai_header_dan_mengabaikan_pikiran(opena
     assert hasil == "Halo, ini ringkasan." and potongan == ["Halo, ", "ini ringkasan."]
     kiriman = OpenAITiruan.diterima[0]
     assert kiriman["path"] == "/chat/completions" and kiriman["otorisasi"] == f"Bearer {KUNCI_SK}"
-    assert kiriman["badan"]["model"] == "deepseek-chat" and kiriman["badan"]["stream"] is True
+    assert kiriman["badan"]["model"] == "deepseek-flash" and kiriman["badan"]["stream"] is True
     assert KUNCI_SK not in kiriman["path"], "kunci tidak ikut di alamat"
-    assert ai.statistik["token_masuk"] == 90 and ai.model == "awan:deepseek:deepseek-chat"
+    assert ai.statistik["token_masuk"] == 90 and ai.model == "awan:deepseek:deepseek-flash"
 
 
 def test_openai_kompatibel_json_saja_menambah_petunjuk_di_perintah(openai_tiruan):
@@ -596,7 +596,7 @@ def test_uji_koneksi_memakai_teks_tetap_dan_melaporkan_hasil(jembatan, openai_ti
 
 
 def test_nama_sumber_layanan_awan():
-    assert nama_sumber("awan:deepseek:deepseek-chat") == "DeepSeek di awan: deepseek-chat"
+    assert nama_sumber("awan:deepseek:deepseek-flash") == "DeepSeek di awan: deepseek-flash"
     assert nama_sumber("awan:openrouter:deepseek/deepseek-chat") == "OpenRouter di awan: deepseek/deepseek-chat"
 
 

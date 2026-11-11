@@ -3,11 +3,16 @@
 Bentuk file:
     ---
     nama: Ringkasan umum
+    kategori: Umum
+    cocok_untuk: Rapat apa pun; Bila ragu memilih tipe
     deskripsi: satu kalimat penjelasan
     bagian: Ringkasan, Poin Penting, Tindak Lanjut
     ---
     (perintah dan format keluaran)
 
+`kategori` mengelompokkan tipe di pemilih (lihat URUTAN_KATEGORI; yang tidak dikenal ditaruh di akhir).
+`cocok_untuk` adalah daftar contoh pemakaian, dipisah tanda titik koma, ditampilkan sebagai "Biasanya untuk".
+Keduanya boleh kosong pada template buatan sendiri.
 `bagian` adalah judul `## ...` yang wajib ada; dipakai pemeriksa. ATURAN_UMUM selalu
 ditambahkan di depan setiap template, supaya template buatan sendiri ikut aturan dasar.
 """
@@ -20,6 +25,7 @@ from notula import lokasi
 FOLDER_TEMPLATE = lokasi.KONFIGURASI / "template"
 KODE_BAWAAN = "ringkasan-umum"
 # 24-10-2026: Notulen formal dan Notulen YKN digabung menjadi satu template Notulen
+URUTAN_KATEGORI = ("Umum", "Resmi", "Kerja tim", "Hubungan eksternal", "Percakapan dan belajar")
 ALIAS = {"notulen-lai": "notulen", "notulen-formal": "notulen"}
 
 ATURAN_UMUM = """ATURAN WAJIB
@@ -40,6 +46,8 @@ class Template:
     deskripsi: str = ""
     bagian: list[str] = field(default_factory=list)
     isi: str = ""
+    kategori: str = ""
+    cocok_untuk: list[str] = field(default_factory=list)
 
     def perintah(self):
         return f"{ATURAN_UMUM}\n\n{self.isi.strip()}"
@@ -58,15 +66,20 @@ def baca_template(path):
     bagian = [b.strip() for b in data.get("bagian", "").split(",") if b.strip()]
     if not bagian:  # tanpa keterangan: ambil semua judul '## ' dari format
         bagian = re.findall(r"^## (.+?)\s*$", teks, flags=re.M)
+    cocok = [c.strip() for c in data.get("cocok_untuk", "").split(";") if c.strip()]
     return Template(path.stem, data.get("nama", path.stem.replace("-", " ").capitalize()),
-                    data.get("deskripsi", ""), bagian, teks)
+                    data.get("deskripsi", ""), bagian, teks, data.get("kategori", ""), cocok)
 
 
 def daftar_template(folder=None):
-    """Semua template, dengan Ringkasan umum di urutan pertama."""
+    """Semua template: Ringkasan umum dulu, lalu per kategori (urutan URUTAN_KATEGORI), lalu menurut nama."""
     folder = folder or FOLDER_TEMPLATE
     semua = [baca_template(p) for p in sorted(folder.glob("*.md"))]
-    return sorted(semua, key=lambda t: (t.kode != KODE_BAWAAN, t.nama.lower()))
+    return sorted(semua, key=lambda t: (t.kode != KODE_BAWAAN, _urutan_kategori(t.kategori), t.nama.lower()))
+
+
+def _urutan_kategori(kategori):
+    return URUTAN_KATEGORI.index(kategori) if kategori in URUTAN_KATEGORI else len(URUTAN_KATEGORI)
 
 
 def ambil_template(kode, folder=None):

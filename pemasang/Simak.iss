@@ -1,7 +1,7 @@
 ; Pemasang Simak. Dibangun lewat pemasang\bangun.ps1. Tanpa tanda tangan digital, jadi Windows menampilkan SmartScreen.
 ; Dipasang per pengguna (tanpa administrator). Data rapat ada di %LOCALAPPDATA%\Simak dan TIDAK dihapus oleh uninstaller.
 
-#define Versi "0.8.3"
+#define Versi "0.9.0"
 
 [Setup]
 AppId={{6C5E3B1A-7D2F-4C8A-9E41-5B0A2F7D3C19}

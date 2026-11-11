@@ -15,9 +15,16 @@ salin dan ekspor notulen lengkap dengan pemeriksaan nama, cadangan data, tema da
   Mistral, Claude, alamat sendiri); awan gagal berarti pindah ke lokal, tidak sebaliknya.
 - Privasi: rapat bertanda Rahasia tidak pernah ke awan; kunci layanan di Windows Credential Manager;
   persetujuan privasi per layanan, terpisah untuk suara; alamat layanan dikunci di kode.
-- Data: SQLite dengan migrasi berversi (versi 4) dan cadangan otomatis sebelum migrasi.
+- Data: SQLite dengan migrasi berversi (versi 5) dan cadangan otomatis sebelum migrasi.
 - Pemasangan: PyInstaller + Inno Setup, per pengguna, tanpa tanda tangan digital.
-- Kualitas: tes otomatis (341), mutasi untuk logika keamanan, pemeriksaan kontras warna.
+- Perangkat: Pengaturan > Perangkat membaca RAM, CPU, GPU, disk, dan kecepatan nyata AI laptop, lalu memberi saran.
+  Hanya membaca; saran baru berlaku bila tombolnya ditekan. Ambang saran adalah aturan praktis, belum diuji di banyak laptop.
+- Pemakaian AI: tabel `pemakaian` (hanya angka dan nama model) dicatat tiap panggilan AI, laptop atau awan.
+- Model usang: tabel `MODEL_USANG` di layanan.py memunculkan spanduk Ganti atau Biarkan; tidak pernah mengganti sendiri.
+- Tipe notulen: 10 tipe berupa berkas Markdown dengan kategori dan 'cocok untuk'; katalog di halaman rapat.
+  Hasil AI untuk 5 tipe baru belum diuji dengan model sungguhan (Ollama tidak ada di sesi cloud).
+  Uji di laptop: `uji\\uji_tipe_notulen.py` memakai skenario fiktif `uji\\skenario_fiktif.py` (tanpa rekaman, tanpa awan).
+- Kualitas: tes otomatis (388 di laptop pemilik (10-11-2026)), mutasi untuk logika keamanan, pemeriksaan kontras warna.
 
 ## Daftar tugas
 Selesai: tahap 1 sampai 5 (rekam, transkrip, pisah, ringkas, antarmuka), layanan awan, cadangan,
