@@ -39,7 +39,8 @@ jobs:
         shell: pwsh
         working-directory: whisper.cpp
         run: |
-          cmake -B build -DGGML_VULKAN=ON -DCMAKE_BUILD_TYPE=Release
+          # Jangan optimalkan untuk prosesor mesin GitHub (bisa AVX-512): hasilnya harus jalan di laptop biasa (AVX2)
+          cmake -B build -DGGML_VULKAN=ON -DGGML_NATIVE=OFF -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON -DGGML_BMI2=ON -DGGML_AVX512=OFF -DWHISPER_BUILD_TESTS=OFF -DCMAKE_BUILD_TYPE=Release
           cmake --build build --config Release -j 4
 
       - name: Kumpulkan hasil dan catat sidik jarinya
