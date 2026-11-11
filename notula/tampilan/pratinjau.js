@@ -267,12 +267,12 @@
 
   window.apiPratinjau = {
     // ?pratinjau=sambutan: sambutan pertama kali; ?pratinjau=aimati: Ollama mati sampai tombol Jalankan Ollama ditekan
-    info_aplikasi: function () { return janji({ nama: 'Simak', versi: '0.8.3', pemilik: pemilik, sambutan: sambutan, tema: atur.tema, tampilan: atur }); },
+    info_aplikasi: function () { return janji({ nama: 'Simak', versi: '0.9.0', pemilik: pemilik, sambutan: sambutan, tema: atur.tema, tampilan: atur }); },
     selesaikan_sambutan: function (baru) {
       if (!String(baru || '').trim()) return janji({ ok: false, pesan: 'Nama belum diisi.' });
       pemilik = String(baru).trim();
       sambutan = false;
-      return janji({ ok: true, nama: 'Simak', versi: '0.8.3', pemilik: pemilik, sambutan: false });
+      return janji({ ok: true, nama: 'Simak', versi: '0.9.0', pemilik: pemilik, sambutan: false });
     },
     mulai_coba_mikrofon: function () { mulaiCoba = Date.now(); return janji(tanpaMik ? { ok: false, pesan: 'Mikrofon tidak bisa dibuka.' } : { ok: true }); },
     level_coba_mikrofon: function () {
