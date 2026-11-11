@@ -233,6 +233,55 @@ def test_rekaman_terputus_dipulihkan_lalu_masuk_antrean(siapkan, tmp_path):
     assert j._pulihkan_rekaman_terputus() == [], "dibuka lagi: tidak ada yang dipulihkan dua kali"
 
 
+def tulis_opus(path, detik, laju=16000, potong=1.0):
+    """Tulis Opus lewat penulis rekaman, lalu potong sebagian akhirnya seperti Simak mati mendadak."""
+    import numpy as np
+
+    from notula.perekam import PenulisJalur
+
+    p = PenulisJalur(path, 1, laju, isi_celah=False, jam=lambda: 0.0)
+    p.mulai(0.0)
+    rng = np.random.default_rng(2)
+    for _ in range(int(detik * 10)):
+        p.terima(rng.integers(-8000, 8000, laju // 10).astype("<i2").tobytes(), laju // 10)
+    p.selesai(detik)
+    data = path.read_bytes()
+    path.write_bytes(data[: int(len(data) * potong)])
+
+
+def test_rekaman_opus_terputus_dipulihkan_lalu_masuk_antrean(siapkan):
+    j, _, antrean, _ = siapkan()
+    simpan = Penyimpanan(j._path_db, j._folder_rekaman)
+    putus = simpan.buat_rapat("Laptop mati", datetime(2026, 10, 24, 9, 0))
+    tulis_opus(putus.folder / "mikrofon.ogg", 8.0, potong=0.7)
+    (putus.folder / "mikrofon.sedang.ogg").write_bytes(b"sisa pemadatan manual")  # tidak boleh dihitung
+    simpan.tutup()
+    assert j._pulihkan_rekaman_terputus() == [putus.id]
+    simpan = Penyimpanan(j._path_db, j._folder_rekaman)
+    r = simpan.ambil_rapat(putus.id)
+    simpan.tutup()
+    assert r.status == STATUS_DIREKAM and 3.0 < r.durasi_detik < 8.0, "bagian yang utuh terselamatkan"
+    assert antrean.ditambah == [(putus.id, "")]
+
+
+def test_gagal_mulai_merekam_membuang_opus_kosong_dan_folder(siapkan):
+    j, *_ = siapkan(perekam=PerekamPalsu(gagal="Mikrofon tidak ditemukan"))
+    folder_sebelum = set(j._folder_rekaman.iterdir()) if j._folder_rekaman.exists() else set()
+    assert j.mulai_rekam("Rapat")["ok"] is False
+    assert set(j._folder_rekaman.iterdir()) == folder_sebelum, "folder rapat dan isinya tidak tertinggal"
+
+
+def test_sisa_disk_memakai_ukuran_opus_kecuali_rekam_wav(siapkan, monkeypatch):
+    j, *_ = siapkan()
+    monkeypatch.setattr("notula.jembatan.shutil.disk_usage", lambda _: type("U", (), {"free": 100e9})())
+    monkeypatch.setattr("notula.pengaturan.baca", lambda: {"rekam_wav": False})
+    assert j.sisa_disk() == {"gb": 100.0, "jam_rekam": 999, "kurang": False}, "Opus: jumlah jam dibatasi 999"
+    monkeypatch.setattr("notula.pengaturan.baca", lambda: {"rekam_wav": True})
+    assert j.sisa_disk()["jam_rekam"] == int(100 / 1.4)
+    monkeypatch.setattr("notula.jembatan.shutil.disk_usage", lambda _: type("U", (), {"free": 0.8e9})())
+    assert j.sisa_disk()["kurang"] is True, "kurang dari 1 GB tetap diperingatkan"
+
+
 def test_rapat_yang_sedang_direkam_tidak_dihapus_sebagai_kosong(siapkan):
     j, *_ = siapkan()
     rid = j.mulai_rekam("Rapat")["rapat_id"]

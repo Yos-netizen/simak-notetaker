@@ -9,6 +9,7 @@ level suara, peringatan mikrofon pelan) dipisah supaya bisa dites otomatis.
 
 import array
 import math
+import queue
 import threading
 import time
 import wave
@@ -34,8 +35,93 @@ def file_audio(folder):
     return sorted([*folder.glob("*.wav"), *folder.glob("*" + AKHIRAN_PADAT)]) if folder.exists() else []
 
 
+KBPS_REKAM = 32  # Opus mono: sekitar 14 MB per jam per jalur, WAV 48 kHz stereo sekitar 690 MB
+
+
+class PenulisOpus:
+    """Pengganti `wave.open` yang menulis langsung ke Opus (.ogg), bukan WAV.
+
+    Callback audio hanya menaruh data ke antrean; pemadatan dikerjakan utas terpisah supaya
+    rekaman tidak tersendat. Audio diubah ke mono 48 kHz (sama dengan pemadatan manual di
+    putar.padatkan), jadi pemutaran dan transkrip memakai jalur yang sudah ada. Ogg ditulis
+    halaman demi halaman: bila Simak mati mendadak, hanya sekitar satu detik terakhir yang hilang
+    dan sisanya tetap bisa dibaca (lihat `perbaiki_opus`).
+    """
+
+    def __init__(self, path, kanal, laju):
+        import av
+
+        self.kanal = kanal
+        self.laju = laju
+        self.galat = None  # pesan bila pemadatan gagal di tengah rekaman
+        self._total = 0
+        self._tutup = False
+        self._wadah = av.open(str(path), "w", format="ogg")
+        try:
+            self._st = self._wadah.add_stream("libopus", rate=48000)
+            self._st.layout = "mono"
+            self._st.bit_rate = KBPS_REKAM * 1000
+            self._pengubah = av.AudioResampler(format=self._st.codec_context.format.name, layout="mono", rate=48000)
+        except Exception:
+            self._wadah.close()
+            raise
+        self._antre = queue.Queue()
+        self._utas = threading.Thread(target=self._kerja, name="penulis-opus", daemon=True)
+        self._utas.start()
+
+    def writeframes(self, data):
+        if not self._tutup:
+            self._antre.put(bytes(data))
+
+    def _kodekan(self, frame):
+        for f in self._pengubah.resample(frame):
+            for paket in self._st.encode(f):
+                self._wadah.mux(paket)
+
+    def _kerja(self):
+        import av
+        import numpy as np
+        from fractions import Fraction
+
+        while True:
+            data = self._antre.get()
+            if data is None:
+                break
+            if self.galat:
+                continue  # setelah galat, antrean tetap dikuras supaya tidak menumpuk
+            try:
+                sampel = np.frombuffer(data, dtype=np.int16)
+                sampel = sampel[: len(sampel) // self.kanal * self.kanal].reshape(-1, self.kanal)
+                mono = (sampel.mean(axis=1) if self.kanal > 1 else sampel[:, 0]).astype(np.int16)
+                frame = av.AudioFrame.from_ndarray(mono.reshape(1, -1), format="s16", layout="mono")
+                frame.sample_rate = self.laju
+                frame.time_base = Fraction(1, self.laju)
+                frame.pts = self._total
+                self._total += len(mono)
+                self._kodekan(frame)
+            except Exception as e:
+                self.galat = str(e)
+        try:
+            if not self.galat:
+                self._kodekan(None)
+                for paket in self._st.encode(None):
+                    self._wadah.mux(paket)
+        except Exception as e:
+            self.galat = str(e)
+        finally:
+            self._wadah.close()
+
+    def close(self):
+        """Selesaikan file. Aman dipanggil dua kali."""
+        if self._tutup:
+            return
+        self._tutup = True
+        self._antre.put(None)
+        self._utas.join(timeout=60)
+
+
 class PenulisJalur:
-    """Menulis satu jalur audio ke WAV dan mencatat level suaranya.
+    """Menulis satu jalur audio (WAV, atau Opus bila path berakhiran .ogg) dan mencatat level suaranya.
 
     Loopback WASAPI tidak mengirim data saat tidak ada suara yang diputar. Dengan
     `isi_celah=True`, celah itu diisi hening berdasarkan jam supaya waktu di file
@@ -47,10 +133,13 @@ class PenulisJalur:
         self.laju = laju
         self.isi_celah = isi_celah
         self.jam = jam
-        self.wav = wave.open(str(path), "wb")
-        self.wav.setnchannels(kanal)
-        self.wav.setsampwidth(LEBAR_SAMPEL)
-        self.wav.setframerate(laju)
+        if Path(path).suffix.lower() == ".ogg":
+            self.wav = PenulisOpus(path, kanal, laju)  # nama `wav` dipertahankan: yang dipakai hanya writeframes dan close
+        else:
+            self.wav = wave.open(str(path), "wb")
+            self.wav.setnchannels(kanal)
+            self.wav.setsampwidth(LEBAR_SAMPEL)
+            self.wav.setframerate(laju)
         self.ditulis = 0
         self.level = 0.0  # puncak blok terakhir, 0 sampai 1
         self.rms = 0.0  # kekerasan rata-rata blok terakhir, 0 sampai 1
@@ -187,6 +276,27 @@ def perbaiki_wav(path):
     return data / (kanal * lebar * laju)
 
 
+def perbaiki_opus(path):
+    """Durasi (detik) file Opus yang mungkin terpotong karena Simak mati saat merekam.
+
+    Ogg tidak menyimpan ukuran total di kepala file, jadi tidak ada yang perlu ditulis ulang:
+    cukup dibaca sampai bagian terakhir yang utuh. Mengembalikan None bila file tidak bisa dibaca
+    sama sekali (misalnya hanya berisi kepala file).
+    """
+    import av
+
+    try:
+        with av.open(str(path)) as wadah:
+            if wadah.duration:
+                return float(wadah.duration) / 1e6
+            total = 0
+            for frame in wadah.decode(audio=0):
+                total += frame.samples / frame.sample_rate
+            return total or None
+    except Exception:
+        return None
+
+
 def _pyaudio():
     import pyaudiowpatch
 
@@ -273,6 +383,7 @@ class Perekam:
         self.nama_perangkat = {}
         self.jeda_sejak = None  # jam saat dijeda; None bila sedang merekam
         self.jeda_total = 0.0  # jumlah detik yang sudah dijeda
+        self.opus = True  # False: rekam WAV mentah (pengaturan "rekam_wav"); besar, tapi tanpa pemadatan
 
     @property
     def merekam(self):
@@ -330,7 +441,16 @@ class Perekam:
 
     def _buka(self, nama, perangkat, path, isi_celah):
         pa = _pyaudio()
-        penulis = PenulisJalur(path, perangkat["maxInputChannels"], int(perangkat["defaultSampleRate"]), isi_celah)
+        kanal, laju = perangkat["maxInputChannels"], int(perangkat["defaultSampleRate"])
+        penulis = None
+        if self.opus:
+            try:
+                penulis = PenulisJalur(Path(path).with_suffix(".ogg"), kanal, laju, isi_celah)
+            except Exception:
+                penulis = None  # pemadat Opus tidak tersedia: jatuh ke WAV supaya rekaman tetap jalan
+                Path(path).with_suffix(".ogg").unlink(missing_ok=True)
+        if penulis is None:
+            penulis = PenulisJalur(path, kanal, laju, isi_celah)
 
         def terima(data, jumlah_frame, info, status):
             if penulis.terima(data, jumlah_frame) and nama == "mikrofon":
@@ -353,6 +473,9 @@ class Perekam:
     def mulai(self, folder, indeks_mikrofon=None):
         if self.merekam:
             raise RuntimeError("Perekam sedang berjalan")
+        from notula import pengaturan
+
+        self.opus = not pengaturan.baca().get("rekam_wav", False)
         pa = _pyaudio()
         folder = Path(folder)
         self.p = pa.PyAudio()

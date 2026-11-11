@@ -2,6 +2,21 @@
 
 Setiap versi ditulis dengan bahasa sehari-hari dulu, lalu rincian teknis di bagian "Teknis".
 
+## Belum dirilis
+
+### Yang baru, dengan bahasa awam
+
+- **Rekaman tidak lagi berupa WAV yang besar.** Suara langsung disimpan dalam format Opus yang ringan: sekitar 14 MB per jam per jalur, dibanding sekitar 690 MB per jam untuk WAV mikrofon stereo. Hasil transkrip, pemutaran, dan pemisahan pembicara tetap sama karena semuanya sudah bisa membaca Opus. Tombol Padatkan hanya dibutuhkan untuk rapat lama yang masih berupa WAV.
+- **Perkiraan jam rekaman di halaman Pengaturan menyesuaikan** dengan ukuran Opus. Peringatan ruang disk tetap muncul bila sisa kurang dari 1 GB.
+- **Rekaman yang terputus tetap bisa diselamatkan.** Bila Simak atau laptop mati mendadak, bagian yang sudah tersimpan terbaca sampai sekitar satu detik terakhir.
+
+### Teknis
+
+- `PenulisOpus` (perekam.py) menulis Ogg/Opus mono 48 kHz, 32 kbps lewat PyAV di utas terpisah; callback audio hanya mengantre data. `PenulisJalur` memilih Opus bila path berakhiran `.ogg`.
+- Bawaan Opus; pengaturan tersembunyi `rekam_wav: true` mengembalikan WAV mentah. Bila pemadat Opus tidak bisa dibuka, perekam otomatis memakai WAV.
+- Pemulihan rekaman terputus membaca `.ogg` (`perbaiki_opus`) selain memperbaiki kepala `.wav`. `hapus_rapat_kosong` ikut membuang `.ogg` yang hanya berisi kepala file.
+- Nama logis `mikrofon.wav` dan `sistem.wav` tidak berubah; `berkas_audio` memilih `.ogg` bila WAV tidak ada.
+
 ## 0.9.0 (10-11-2026)
 
 ### Yang baru, dengan bahasa awam
