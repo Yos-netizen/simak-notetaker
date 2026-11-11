@@ -50,6 +50,14 @@ class PerekamPalsu:
         self.t0 = None
         return self.detik_berjalan
 
+    dijeda = False
+
+    def jeda(self):
+        self.dijeda = True
+
+    def lanjut(self):
+        self.dijeda = False
+
     def level(self, nama):
         return 0.4 if nama == "mikrofon" else 1.7
 
@@ -119,6 +127,39 @@ def test_rekam_tandai_catatan_lalu_stop_masuk_antrean(siapkan):
     assert (r.status, r.durasi_detik, r.jenis) == (STATUS_DIREKAM, 61.0, "online")
     assert [m.detik for m in simpan.ambil_momen(rid)] == [10.4, 30.0]
     simpan.tutup()
+
+
+def test_jeda_dan_lanjut_rekaman_lewat_jembatan(siapkan):
+    j, perekam, antrean, _ = siapkan()
+    assert j.jeda_rekam() == {"ok": False, "pesan": "Tidak sedang merekam"}, "belum merekam"
+    assert j.lanjut_rekam()["ok"] is False
+    rid = j.mulai_rekam("Rapat jeda")["rapat_id"]
+    assert j.status_rekam()["dijeda"] is False
+    assert j.jeda_rekam() == {"ok": True, "dijeda": True}
+    assert j.status_rekam()["dijeda"] is True and j.sedang_merekam(), "dijeda tetap dianggap merekam"
+    assert j.mulai_rekam("Lain")["ok"] is False, "tidak bisa mulai rekaman lain saat dijeda"
+    assert j.lanjut_rekam() == {"ok": True, "dijeda": False}
+    assert j.status_rekam()["dijeda"] is False
+    json.dumps(j.status_rekam())
+    j.jeda_rekam()
+    perekam.detik_berjalan = 42.0
+    stop = j.berhenti_rekam()  # boleh Stop langsung dari keadaan dijeda
+    assert stop["ok"] and stop["durasi"] == "00:42" and antrean.ditambah == [(rid, "")]
+    assert j.jeda_rekam()["ok"] is False, "sesudah Stop tidak ada yang bisa dijeda"
+    simpan = Penyimpanan(j._path_db, j._folder_rekaman)
+    assert simpan.ambil_rapat(rid).durasi_detik == 42.0
+    simpan.tutup()
+
+
+def test_jeda_gagal_dilaporkan_bukan_dilempar(siapkan):
+    class PerekamRusak(PerekamPalsu):
+        def jeda(self):
+            raise RuntimeError("perangkat hilang")
+
+    j, *_ = siapkan(perekam=PerekamRusak())
+    j.mulai_rekam("Rapat")
+    hasil = j.jeda_rekam()
+    assert hasil["ok"] is False and "perangkat hilang" in hasil["pesan"]
 
 
 def test_tombol_kecilkan_saat_merekam_membuka_jendela_mini(siapkan):

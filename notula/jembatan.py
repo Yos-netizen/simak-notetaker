@@ -489,11 +489,29 @@ class Jembatan:
             simpan.tutup()
         detik = p.detik_berjalan
         return {
-            "merekam": True, "rapat_id": self._rapat_direkam, "judul": rapat.judul if rapat else "",
+            "merekam": True, "dijeda": bool(getattr(p, "dijeda", False)),
+            "rapat_id": self._rapat_direkam, "judul": rapat.judul if rapat else "",
             "detik": detik, "waktu": jam(detik),
             "level_mikrofon": min(float(p.level("mikrofon")), 1.0), "level_sistem": min(float(p.level("sistem")), 1.0),
             "mikrofon_diam": bool(p.mikrofon_tanpa_ucapan()), "momen": momen,
         }
+
+    def _ubah_jeda(self, jeda):
+        with self._kunci_rekam:
+            if self._perekam is None or not self._perekam.merekam or self._rapat_direkam is None:
+                return {"ok": False, "pesan": "Tidak sedang merekam"}
+            try:
+                (self._perekam.jeda if jeda else self._perekam.lanjut)()
+            except Exception as e:
+                return {"ok": False, "pesan": f"Jeda rekaman gagal: {e}"}
+            return {"ok": True, "dijeda": bool(jeda)}
+
+    def jeda_rekam(self):
+        """Hentikan sementara: suara tidak direkam dan waktu rekaman berhenti sampai dilanjutkan."""
+        return self._ubah_jeda(True)
+
+    def lanjut_rekam(self):
+        return self._ubah_jeda(False)
 
     def _tambah_momen(self, jenis, teks):
         if self._perekam is None or not self._perekam.merekam or self._rapat_direkam is None:

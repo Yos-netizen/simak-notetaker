@@ -253,6 +253,12 @@ li.jalan .tanda-langkah { background: var(--nila-muda); color: var(--aksen-teks)
 @keyframes denyutMerah { 0% { opacity: 1; } 50% { opacity: .35; } 100% { opacity: 1; } }
 .titik-denyut { width: 10px; height: 10px; border-radius: 50%; background: var(--rekam); flex: 0 0 auto; animation: denyutMerah 1.2s infinite; }
 .titik-denyut-putih { animation: denyutMerah 1.2s infinite; }
+/* Rekaman dijeda: titik abu-abu diam, angka waktu dan tulisan REC memudar */
+.dijeda .lencana-rekam, .dijeda .lencana-rec { background: var(--isian); color: var(--redup); box-shadow: inset 0 0 0 1px var(--garis); }
+.dijeda .titik-denyut { background: var(--redup); animation: none; }
+.dijeda .label-rec { color: var(--redup); }
+.dijeda .layar-rekam .timer, .dijeda .timer-mini { color: var(--redup); }
+.dijeda .tombol-pil:hover { background: var(--isian); }
 .tombol-rekam.sedang { background: var(--rekam-muda); color: var(--merah-tua); border: 1px solid var(--rekam); font-variant-numeric: tabular-nums; }
 .tombol-rekam.sedang .titik-putih { background: var(--rekam); }
 .tombol-rekam.kecil { height: 44px; padding: 0 16px; font-size: 14px; }

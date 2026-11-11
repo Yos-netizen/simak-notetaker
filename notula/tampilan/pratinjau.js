@@ -203,9 +203,11 @@
   var nomorMomen = 1;
   function statusRekam() {
     if (!rekam) return { merekam: false };
-    var detik = (Date.now() - rekam.mulai) / 1000;
-    return { merekam: true, rapat_id: rekam.id, judul: rekam.judul, detik: detik, waktu: jam(Math.floor(detik)),
-      level_mikrofon: 0.3 + 0.3 * Math.abs(Math.sin(detik * 2.1)), level_sistem: 0.2 + 0.5 * Math.abs(Math.sin(detik * 1.3)),
+    var sampai = rekam.jedaSejak || Date.now();  // waktu jeda tidak dihitung, seperti perekam asli
+    var detik = (sampai - rekam.mulai - rekam.jedaTotal) / 1000;
+    return { merekam: true, dijeda: !!rekam.jedaSejak, rapat_id: rekam.id, judul: rekam.judul, detik: detik, waktu: jam(Math.floor(detik)),
+      level_mikrofon: rekam.jedaSejak ? 0 : 0.3 + 0.3 * Math.abs(Math.sin(detik * 2.1)),
+      level_sistem: rekam.jedaSejak ? 0 : 0.2 + 0.5 * Math.abs(Math.sin(detik * 1.3)),
       mikrofon_diam: false, momen: rekam.momen.slice() };
   }
 
@@ -218,8 +220,18 @@
     },
     mulai_rekam: function (judul) {
       if (rekam) return janji({ ok: false, pesan: 'Rekaman lain masih berjalan' });
-      rekam = { id: 4, judul: judul || 'Rapat baru', mulai: Date.now(), momen: [] };
+      rekam = { id: 4, judul: judul || 'Rapat baru', mulai: Date.now(), momen: [], jedaSejak: 0, jedaTotal: 0 };
       return janji({ ok: true, rapat_id: 4 });
+    },
+    jeda_rekam: function () {
+      if (!rekam) return janji({ ok: false, pesan: 'Tidak sedang merekam' });
+      if (!rekam.jedaSejak) rekam.jedaSejak = Date.now();
+      return janji({ ok: true, dijeda: true });
+    },
+    lanjut_rekam: function () {
+      if (!rekam) return janji({ ok: false, pesan: 'Tidak sedang merekam' });
+      if (rekam.jedaSejak) { rekam.jedaTotal += Date.now() - rekam.jedaSejak; rekam.jedaSejak = 0; }
+      return janji({ ok: true, dijeda: false });
     },
     status_rekam: function () { return janji(statusRekam()); },
     tandai_momen: function () {

@@ -1912,6 +1912,14 @@
         selesaiRekam(h.rapat_id);
       });
     },
+    jedaRekam: function () {
+      var dijeda = document.body.classList.contains('dijeda');
+      (dijeda ? api.lanjut_rekam() : api.jeda_rekam()).then(function (h) {
+        if (!h.ok) { beriTahu(h.pesan); return; }
+        terapkanJeda(h.dijeda);
+        if (!MINI) beriTahu(h.dijeda ? 'Rekaman dijeda.' : 'Merekam lagi.');
+      });
+    },
     bukaMini: function () { api.buka_mini(); },
     ciutkanMini: function () {
       modeMini = 'pil';
@@ -2439,7 +2447,7 @@
     var s = keadaan.rekam || {};
     var bisaMini = !keadaan.infoRekam || keadaan.infoRekam.jendela_mini;
     return '<div class="layar-rekam muncul">' +
-      '<div class="baris-rekam"><span class="lencana-rekam"><span class="titik-denyut"></span>Merekam mikrofon dan audio sistem</span>' +
+      '<div class="baris-rekam"><span class="lencana-rekam"><span class="titik-denyut"></span><span class="teks-rec" data-pesan="1">Merekam mikrofon dan audio sistem</span></span>' +
       '<span class="keterangan">Tanpa bot. Peserta Zoom tidak melihat apa pun.</span></div>' +
       '<section class="kartu kartu-rekam"><span class="keterangan">Judul rapat</span><h1 id="judulSedangRekam">' + aman(s.judul || '') + '</h1>' +
       '<div class="timer" id="timer" aria-live="off">' + aman(s.waktu || '00:00') + '</div>' +
@@ -2454,7 +2462,8 @@
       '<input id="catatanRekam" class="isian" placeholder="Misalnya: data dikirim hari Jumat"></div>' +
       '<button type="button" class="tombol-garis" data-aksi="simpanCatatan">Simpan catatan</button></div>' +
       '<div id="daftarMomen" class="daftar-momen"></div></section>' +
-      '<div class="aksi-rekam"><button type="button" class="tombol-gelap besar" data-aksi="stopRekam"><span class="kotak-stop"></span>Stop dan simpan</button>' +
+      '<div class="aksi-rekam"><button type="button" class="tombol-garis besar" data-aksi="jedaRekam" data-label="1">' + ikon.jeda + 'Jeda</button>' +
+      '<button type="button" class="tombol-gelap besar" data-aksi="stopRekam"><span class="kotak-stop"></span>Stop dan simpan</button>' +
       (bisaMini ? '<button type="button" class="tombol-garis besar" data-aksi="bukaMini">' + ikonMini + 'Jendela mini (tetap di atas Zoom)</button>' : '') +
       '</div></div>';
   }
@@ -2471,6 +2480,24 @@
     }).join('') : '';
   }
 
+  // Tampilan saat rekaman dijeda: titik berhenti berdenyut, tulisan "Dijeda", tombol berganti menjadi Lanjutkan
+  function terapkanJeda(dijeda) {
+    document.body.classList.toggle('dijeda', dijeda);
+    Array.prototype.forEach.call(document.querySelectorAll('.teks-rec'), function (el) {
+      el.textContent = el.dataset.pesan
+        ? (dijeda ? 'Dijeda. Suara tidak direkam.' : 'Merekam mikrofon dan audio sistem')
+        : (dijeda ? 'JEDA' : 'REC');
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-aksi="jedaRekam"]'), function (b) {
+      if (b.dataset.status === String(dijeda)) return;  // jangan menggambar ulang tombol setiap 0,3 detik
+      b.dataset.status = String(dijeda);
+      var nama = dijeda ? 'Lanjutkan merekam' : 'Jeda rekaman';
+      b.innerHTML = (dijeda ? ikon.putar : ikon.jeda) + (b.dataset.label ? (dijeda ? 'Lanjutkan' : 'Jeda') : '');
+      b.setAttribute('aria-label', nama);
+      b.title = nama;
+    });
+  }
+
   // Perbarui angka dan meter tanpa menggambar ulang halaman, supaya ketikan catatan tidak terganggu
   function perbaruiRekam(s, paksa) {
     var timer = document.getElementById('timer');
@@ -2482,7 +2509,8 @@
     var p = document.getElementById('peringatanMik');
     if (p) p.hidden = !s.mikrofon_diam;
     var judul = document.getElementById('judulJendela');
-    if (judul && keadaan.layar === 'rekam') { judul.textContent = 'Merekam ' + s.waktu; kirimJudulJendela(); }
+    if (judul && keadaan.layar === 'rekam') { judul.textContent = (s.dijeda ? 'Dijeda ' : 'Merekam ') + s.waktu; kirimJudulJendela(); }
+    terapkanJeda(!!s.dijeda);
     var tombolTanda = document.getElementById('jumlahTanda');
     if (tombolTanda) tombolTanda.textContent = s.momen.length;
     if (paksa || s.momen.length !== jumlahMomenTergambar) gambarDaftarMomen(s.momen);
@@ -2497,6 +2525,7 @@
     var el = document.getElementById('mini');
     document.body.classList.toggle('pil', modeMini === 'pil' && s.merekam);
     if (!s.merekam) {
+      document.body.classList.remove('dijeda');
       el.innerHTML = '<div class="mini-selesai">Rekaman selesai. Simak sedang memprosesnya.</div>';
       return;
     }
@@ -2504,14 +2533,15 @@
       // Pil kecil: tanda rekam tetap terlihat; klik untuk membuka jendela mini lagi
       if (!document.querySelector('.tombol-pil')) {
         el.innerHTML = '<button type="button" class="tombol-pil" data-aksi="lebarkanMini" title="Buka jendela mini" aria-label="Sedang merekam. Buka jendela mini">' +
-          '<span class="titik-denyut"></span><span class="label-rec">REC</span><b id="timer" class="timer-mini">00:00</b></button>';
+          '<span class="titik-denyut"></span><span class="label-rec teks-rec">REC</span><b id="timer" class="timer-mini">00:00</b></button>';
       }
       var t = document.getElementById('timer');
       if (t) t.textContent = s.waktu;
+      terapkanJeda(!!s.dijeda);
       return;
     }
     if (!document.querySelector('.mini-aksi')) {
-      el.innerHTML = '<div class="mini-atas"><span class="lencana-rec pywebview-drag-region"><span class="titik-denyut"></span>REC</span>' +
+      el.innerHTML = '<div class="mini-atas"><span class="lencana-rec pywebview-drag-region"><span class="titik-denyut"></span><span class="teks-rec">REC</span></span>' +
         '<b id="timer" class="timer-mini pywebview-drag-region">00:00</b>' +
         '<span class="judul-mini pywebview-drag-region">' + aman(s.judul) + '</span>' +
         '<button type="button" class="tombol-kecil ikon" data-aksi="ciutkanMini" aria-label="Kecilkan menjadi tanda REC" title="Kecilkan menjadi tanda REC">' + ikonCiut + '</button>' +
@@ -2519,6 +2549,7 @@
         '<div class="mini-meter"><div class="bilah-meter"><div id="meterMik" class="isi-meter hijau"></div></div>' +
         '<div class="bilah-meter"><div id="meterSistem" class="isi-meter"></div></div></div>' +
         '<div class="mini-aksi"><button type="button" class="tombol-utama" data-aksi="tandaiMomen">' + ikonTanda + 'Tandai (<span id="jumlahTanda">0</span>)</button>' +
+        '<button type="button" class="tombol-garis stop-mini" data-aksi="jedaRekam" aria-label="Jeda rekaman" title="Jeda rekaman">' + ikon.jeda + '</button>' +
         '<button type="button" class="tombol-gelap stop-mini" data-aksi="stopRekam" aria-label="Stop dan simpan" title="Stop dan simpan"><span class="kotak-stop"></span></button></div>' +
         '<div id="peringatanMik" class="mini-peringatan" hidden>Mikrofon belum menangkap suara</div>';
     }
@@ -2526,6 +2557,7 @@
   }
 
   function selesaiRekam(rapatId) {
+    document.body.classList.remove('dijeda');
     keadaan.rekamAktif = false;
     keadaan.rekam = null;
     keadaan.layar = 'rapat';
