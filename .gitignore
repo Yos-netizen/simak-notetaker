@@ -52,3 +52,6 @@ CATATAN-PROGRES.md
 .claude/
 .vscode/
 .idea/
+
+# Hasil ukur sementara dari uji banding mesin (angka lengkap ada di uji/HASIL-UJI-MESIN.md)
+uji/hasil-uji-mesin.json
