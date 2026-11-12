@@ -322,3 +322,17 @@ def test_centang_tugas_bertahan_dan_bisa_dibatalkan(simpan):
     assert simpan.tugas_selesai(r.id) == set()
     with pytest.raises(ValueError):
         simpan.tandai_tugas(r.id, "  [00:10] ")
+
+
+def test_hapus_rapat_kosong_membuang_opus_yang_hanya_berisi_kepala_file(simpan):
+    rapat = simpan.buat_rapat("Gagal mulai")
+    (rapat.folder / "mikrofon.ogg").write_bytes(b"OggS" + b"\x00" * 600)  # sekitar ukuran kepala Opus tanpa audio
+    assert simpan.hapus_rapat_kosong(rapat.id) is True
+    assert not rapat.folder.exists()
+
+
+def test_hapus_rapat_kosong_tidak_membuang_opus_yang_berisi_suara(simpan):
+    rapat = simpan.buat_rapat("Sempat merekam")
+    (rapat.folder / "mikrofon.ogg").write_bytes(b"OggS" + b"\x00" * 50_000)
+    assert simpan.hapus_rapat_kosong(rapat.id) is True
+    assert (rapat.folder / "mikrofon.ogg").exists(), "audio yang ada isinya tidak dibuang"

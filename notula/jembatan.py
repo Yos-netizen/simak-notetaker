@@ -29,7 +29,7 @@ from notula.layanan import (LAYANAN, POLA_MODEL_AWAN, alamat_layanan, alamat_lai
                             model_usang, nama_layanan)
 from notula.glosarium import tambah_istilah
 from notula.notulen import susun_paket
-from notula.perekam import NAMA_MIKROFON, NAMA_SISTEM, berkas_audio, file_audio, perbaiki_wav
+from notula.perekam import NAMA_MIKROFON, NAMA_SISTEM, berkas_audio, file_audio, perbaiki_opus, perbaiki_wav
 from notula.penyimpanan import STATUS_DIREKAM, STATUS_DITRANSKRIP, STATUS_MEREKAM, Penyimpanan, ke_recycle_bin
 from notula.template import ALIAS, ambil_template, daftar_template
 from notula.transkripsi import jam, jumlah_thread, teks_berlabel
@@ -41,11 +41,12 @@ BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "
 # diulang bila pembicara lebih dari delapan
 WARNA_PEMBICARA = ["#1F2937", "#9A4507", "#1A6B3D", "#7B3FB3", "#C0263D", "#0B6A6D", "#6B4E2E", "#46505A"]
 AMBANG_TERDENGAR = 0.05  # puncak suara di atas ini berarti mikrofon menangkap ucapan
-GB_PER_JAM_REKAM = 1.4  # dua jalur WAV stereo 48 kHz selama satu jam
+GB_PER_JAM_REKAM = 1.4  # dua jalur WAV stereo 48 kHz selama satu jam (pengaturan "rekam_wav")
+GB_PER_JAM_OPUS = 0.05  # dua jalur Opus 32 kbps selama satu jam, sekitar 0,03 GB dibulatkan ke atas
 # Pengaturan yang boleh diubah dari halaman Pengaturan, dengan contoh jenis nilainya
 BOLEH_DIATUR = {"nama_pemilik": "", "model_ai": "", "model_whisper": "", "template_bawaan": "",
                 "proses_otomatis": True, "mode_cepat": False, "ukuran_huruf": "", "kepadatan": "", "warna_aksen": "", "lebar_transkrip": "", "gaya": "", "kurangi_efek": False,
-                "jendela_mini": True, "skala_tampilan": 1.0, "tema": "", "model_gemini": "", "mesin_transkrip": "cpu"}
+                "jendela_mini": True, "skala_tampilan": 1.0, "tema": "", "model_gemini": "", "rekam_wav": False, "mesin_transkrip": "cpu"}
 TEMA = ("terang", "gelap", "ikut")
 PILIHAN_MESIN = ("cpu", "otomatis", "openvino-gpu")  # openvino-cpu hanya lewat berkas pengaturan: tidak lebih cepat dari faster-whisper di CPU
 PILIHAN_TAMPILAN = {"ukuran_huruf": ("kecil", "normal", "besar"), "kepadatan": ("nyaman", "ringkas"),
@@ -595,14 +596,17 @@ class Jembatan:
 
     def _pulihkan_rekaman_terputus(self):
         """Rapat yang masih 'merekam' saat Simak dibuka berarti Simak atau laptop mati saat merekam:
-        perbaiki file WAV-nya, catat durasinya, lalu masukkan ke antrean. Mengembalikan daftar id rapat."""
+        perbaiki file audionya (WAV atau Opus), catat durasinya, lalu masukkan ke antrean. Mengembalikan daftar id rapat."""
         simpan = self._buka()
         dipulihkan = []
         try:
             for rapat in simpan.daftar_rapat():
                 if rapat.status != STATUS_MEREKAM:
                     continue
-                durasi = [perbaiki_wav(p) for p in rapat.folder.glob("*.wav")] if rapat.folder.exists() else []
+                durasi = []
+                if rapat.folder.exists():
+                    durasi = [perbaiki_wav(p) for p in rapat.folder.glob("*.wav")]
+                    durasi += [perbaiki_opus(p) for p in rapat.folder.glob("*.ogg") if ".sedang" not in p.stem]
                 simpan.selesaikan_rekaman(rapat.id, max([d for d in durasi if d] or [0.0]))
                 dipulihkan.append((rapat.id, rapat.jenis))
         finally:
@@ -1006,7 +1010,9 @@ class Jembatan:
 
     def sisa_disk(self):
         bebas = shutil.disk_usage(Path(self._folder_rekaman).anchor or ".").free / 1e9
-        return {"gb": round(bebas, 1), "jam_rekam": int(bebas / GB_PER_JAM_REKAM), "kurang": bebas < GB_PER_JAM_REKAM}
+        per_jam = GB_PER_JAM_REKAM if pengaturan.baca().get("rekam_wav", False) else GB_PER_JAM_OPUS
+        # Ruang sisa kurang dari 1 GB tetap diperingatkan: transkrip dan model AI juga butuh ruang kerja
+        return {"gb": round(bebas, 1), "jam_rekam": min(int(bebas / per_jam), 999), "kurang": bebas < max(per_jam, 1.0)}
 
     def info_perangkat(self, bulan=None):
         """Halaman Perangkat: spesifikasi laptop, saran pengaturan, kecepatan nyata AI laptop, dan pemakaian AI bulan ini.

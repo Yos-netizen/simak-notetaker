@@ -148,6 +148,9 @@ class Penyimpanan:
             for wav in rapat.folder.glob("*.wav"):
                 if wav.stat().st_size <= 100:
                     wav.unlink()
+            for opus in rapat.folder.glob("*.ogg"):  # Opus yang baru berisi kepala file juga sekitar 1 KB
+                if opus.stat().st_size <= 2048:
+                    opus.unlink()
             if not any(rapat.folder.iterdir()):
                 rapat.folder.rmdir()
         return True
