@@ -505,11 +505,11 @@
 
   // Mesin transkrip tiruan. ?pratinjau=mesinsiap: model sudah ada; ?pratinjau=tanpagpu: tanpa GPU Intel; ?pratinjau=tanpapaket: komponen belum terpasang
   var adaGpu = !/pratinjau=tanpagpu/.test(location.search), adaPaket = !/pratinjau=tanpapaket/.test(location.search);
-  var mesin = { pilihan: 'cpu', model_ada: /pratinjau=mesinsiap/.test(location.search), unduhan: { aktif: false, persen: 0, berkas: '', galat: '' }, timer: null };
+  var mesin = { pilihan: 'cpu', model_ada: /pratinjau=mesinsiap/.test(location.search), unduhan: { aktif: false, persen: 0, berkas: '', galat: '' }, timer: null, uji: { aktif: false, tahap: '', hasil: null, durasi: 0, galat: '' } };
   function infoMesin() {
     return { ok: true, pilihan: mesin.pilihan, paket: adaPaket, model_ada: mesin.model_ada, model_mb: 828, alamat: 'huggingface.co',
       perangkat: adaPaket ? [{ kode: 'CPU', nama: 'Intel(R) Core(TM) Ultra 7 155H' }].concat(adaGpu ? [{ kode: 'GPU', nama: 'Intel(R) Arc(TM) Graphics' }] : []) : [],
-      unduhan: Object.assign({}, mesin.unduhan), ada_gpu: adaPaket && adaGpu, siap_gpu: adaPaket && adaGpu && mesin.model_ada };
+      unduhan: Object.assign({}, mesin.unduhan), ada_gpu: adaPaket && adaGpu, siap_gpu: adaPaket && adaGpu && mesin.model_ada, uji: Object.assign({}, mesin.uji) };
   }
   Object.assign(window.apiPratinjau, {
     info_mesin: function () { return janji(infoMesin()); },
@@ -527,6 +527,17 @@
         mesin.unduhan.persen += 7;
         if (mesin.unduhan.persen >= 100) { clearInterval(mesin.timer); mesin.unduhan = { aktif: false, persen: 100, berkas: '', galat: '' }; mesin.model_ada = true; }
       }, 500);
+      return janji({ ok: true });
+    },
+    mulai_uji_mesin: function () {
+      if (mesin.uji.aktif) return janji({ ok: false, pesan: 'Pengujian sedang berjalan.' });
+      mesin.uji = { aktif: true, tahap: 'Menguji Standar (CPU)', hasil: null, durasi: 0, galat: '' };
+      setTimeout(function () { mesin.uji.tahap = 'Menguji Cepat (GPU Intel)'; }, 1500);
+      setTimeout(function () {
+        var siap = adaPaket && adaGpu && mesin.model_ada;
+        mesin.uji = { aktif: false, tahap: '', durasi: 44.8, galat: '', hasil: [{ mesin: 'cpu', nama: 'Standar (CPU)', muat: 1.4, proses: 13.2, kali: 3.4, beda: null }].concat(
+          siap ? [{ mesin: 'openvino-gpu', nama: 'Cepat (GPU Intel)', muat: 6.1, proses: 3.9, kali: 11.5, beda: 11.2 }] : []) };
+      }, 3500);
       return janji({ ok: true });
     },
     batal_unduh_mesin: function () {

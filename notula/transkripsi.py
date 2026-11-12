@@ -156,6 +156,10 @@ class Transkriptor:
         if cepat is not None:
             return cepat
         self.mesin_aktif = "cpu"
+        return self.transkrip_cpu(path, sumber, pembicara, kemajuan, batal)
+
+    def transkrip_cpu(self, path, sumber, pembicara, kemajuan=None, batal=None):
+        """Jalur Standar (faster-whisper di CPU). Dipanggil juga oleh uji kecepatan mesin, yang membandingkannya dengan mesin cepat."""
         segmen_mentah, info = self.model.transcribe(
             str(path),
             language=self.bahasa,

@@ -20,7 +20,7 @@ import threading
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from notula import ai_lokal, perangkat, unduh, ekspor, glosarium, impor, lokasi, mesin_openvino, pengaturan, penyedia, putar
+from notula import ai_lokal, banding_mesin, perangkat, unduh, ekspor, glosarium, impor, lokasi, mesin_openvino, pengaturan, penyedia, putar
 from notula import kunci as brankas
 from notula.antrean import AKTIF, NAMA_LANGKAH, persen
 from notula import data_pindah, notulen_lengkap, transkrip_awan
@@ -29,7 +29,7 @@ from notula.layanan import (LAYANAN, POLA_MODEL_AWAN, alamat_layanan, alamat_lai
                             model_usang, nama_layanan)
 from notula.glosarium import tambah_istilah
 from notula.notulen import susun_paket
-from notula.perekam import NAMA_SISTEM, file_audio, perbaiki_wav
+from notula.perekam import NAMA_MIKROFON, NAMA_SISTEM, berkas_audio, file_audio, perbaiki_wav
 from notula.penyimpanan import STATUS_DIREKAM, STATUS_DITRANSKRIP, STATUS_MEREKAM, Penyimpanan, ke_recycle_bin
 from notula.template import ALIAS, ambil_template, daftar_template
 from notula.transkripsi import jam, jumlah_thread, teks_berlabel
@@ -199,6 +199,7 @@ class Jembatan:
         self._pengunduh = unduh.Pengunduh(saat_selesai=self._lanjutkan_tertahan)
         self._pengunduh_mesin = unduh.Pengunduh(daftar=unduh.daftar_berkas_openvino)  # model mesin cepat, terpisah dari model bawaan
         self._perangkat_mesin = None
+        self._uji_mesin = {"aktif": False, "tahap": "", "hasil": None, "durasi": 0.0, "galat": ""}
         self._pencoba = pencoba_mikrofon
         self._buang = buang_berkas or ke_recycle_bin  # tes memakai pengganti supaya Recycle Bin tidak terisi
         self._beri_tahu_windows = beri_tahu or beri_tahu_windows
@@ -1039,7 +1040,56 @@ class Jembatan:
             "paket": paket, "perangkat": self._perangkat_mesin, "model_ada": model_ada,
             "model_mb": mesin_openvino.UKURAN_MODEL_MB, "alamat": "huggingface.co", "unduhan": self._pengunduh_mesin.status(),
             "ada_gpu": paket and "GPU" in kode, "siap_gpu": paket and model_ada and "GPU" in kode,
+            "uji": dict(self._uji_mesin),
         }
+
+    def _audio_untuk_uji(self):
+        """Audio rapat terbaru yang masih ada, atau None. Jalur suara sistem dipilih dulu karena biasanya paling banyak ucapan."""
+        simpan = self._buka()
+        try:
+            for r in simpan.daftar_rapat():
+                for nama in (NAMA_SISTEM, NAMA_MIKROFON):
+                    path = berkas_audio(r.folder, nama)
+                    if path.exists():
+                        return path
+        finally:
+            simpan.tutup()
+        return None
+
+    def mulai_uji_mesin(self):
+        """Bandingkan kecepatan mesin di laptop ini memakai potongan ucapan dari rekaman terbaru. Hanya angka yang dilaporkan."""
+        if self._uji_mesin["aktif"]:
+            return {"ok": False, "pesan": "Pengujian sedang berjalan."}
+        path = self._audio_untuk_uji()
+        if path is None:
+            return {"ok": False, "pesan": "Belum ada rekaman untuk diuji. Rekam atau impor satu rapat dulu."}
+        self._uji_mesin = {"aktif": True, "tahap": "Menyiapkan potongan suara", "hasil": None, "durasi": 0.0, "galat": ""}
+        threading.Thread(target=self._kerjakan_uji_mesin, args=(path,), daemon=True).start()
+        return {"ok": True}
+
+    def _kerjakan_uji_mesin(self, path):
+        from notula.transkripsi import Transkriptor
+
+        def tahap(teks):
+            self._uji_mesin["tahap"] = teks
+
+        try:
+            with tempfile.TemporaryDirectory(prefix="simak-uji-") as folder:
+                wav = Path(folder) / "contoh.wav"
+                durasi = banding_mesin.siapkan_contoh(path, wav)
+                if durasi <= 0:
+                    self._uji_mesin = {"aktif": False, "tahap": "", "hasil": None, "durasi": 0.0,
+                                       "galat": "Tidak ada ucapan yang cukup di rekaman terbaru untuk diuji."}
+                    return
+                info = self.info_mesin()
+                mesin = None
+                if info["siap_gpu"]:
+                    mesin = mesin_openvino.MesinOpenVINO(lokasi.MODEL / mesin_openvino.FOLDER_MODEL_BAWAAN, "GPU")
+                hasil = banding_mesin.bandingkan(Transkriptor(petunjuk=""), mesin, wav, durasi, tahap)
+            self._uji_mesin = {"aktif": False, "tahap": "", "hasil": hasil, "durasi": round(durasi, 1), "galat": ""}
+        except Exception as e:  # pengujian tidak boleh mengganggu Simak: laporkan saja
+            self._uji_mesin = {"aktif": False, "tahap": "", "hasil": None, "durasi": 0.0,
+                               "galat": f"Pengujian gagal ({type(e).__name__}). Coba lagi nanti."}
 
     def pilih_mesin(self, kode):
         """Simpan pilihan mesin. Pilihan GPU hanya diterima bila paket, model, dan GPU-nya ada."""

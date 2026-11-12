@@ -43,9 +43,29 @@ class HasilSegmen:
     teks: str
 
 
+_paket_ada = None  # hasil pemeriksaan disimpan: memuat paket makan waktu sekitar satu detik
+
+
 def paket_terpasang():
-    """True bila paket openvino_genai ada (tanpa mengimpornya)."""
-    return importlib.util.find_spec("openvino_genai") is not None
+    """True bila openvino dan openvino_genai benar-benar bisa dimuat.
+
+    Hanya mencari berkasnya tidak cukup: di Simak terpasang, kode Python paketnya ikut terbungkus walau komponen
+    mesin cepat tidak dipasang, sedangkan pustaka aslinya (DLL) tidak ada. Karena itu paketnya dicoba dimuat.
+    """
+    global _paket_ada
+    if _paket_ada is None:
+        _paket_ada = False
+        if importlib.util.find_spec("openvino_genai") is not None:
+            try:
+                import openvino  # noqa: F401
+                import openvino_genai  # noqa: F401
+
+                _paket_ada = True
+            except (Exception, SystemExit):
+                # ImportError, OSError bila DLL tidak cocok, atau SystemExit: paket OpenVINO tanpa pustakanya
+                # menghentikan seluruh program dengan pesan "Please set the OPENVINO_LIB_PATHS"
+                _paket_ada = False
+    return _paket_ada
 
 
 def model_terpasang(folder):

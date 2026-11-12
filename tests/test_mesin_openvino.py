@@ -124,6 +124,41 @@ def test_rekaman_tanpa_ucapan_menghasilkan_daftar_kosong(paket_palsu, monkeypatc
 
 # Deteksi
 
+def test_paket_hanya_dianggap_ada_bila_benar_benar_bisa_dimuat(monkeypatch):
+    """Kode Python paket bisa ikut terbungkus tanpa DLL-nya: berkasnya ada, tetapi dimuat gagal."""
+    monkeypatch.setattr(mesin_openvino, "_paket_ada", None)
+    monkeypatch.setattr(mesin_openvino.importlib.util, "find_spec", lambda nama: object())
+    rusak = types.ModuleType("openvino_genai")
+
+    def gagal_muat(nama, *a, **k):
+        raise ImportError("DLL tidak ada")
+
+    monkeypatch.setitem(sys.modules, "openvino", None)  # None di sys.modules membuat impor gagal dengan ImportError
+    assert mesin_openvino.paket_terpasang() is False
+    monkeypatch.setattr(mesin_openvino, "_paket_ada", None)
+    monkeypatch.setitem(sys.modules, "openvino", types.ModuleType("openvino"))
+    monkeypatch.setitem(sys.modules, "openvino_genai", rusak)
+    assert mesin_openvino.paket_terpasang() is True
+    monkeypatch.setattr(mesin_openvino, "_paket_ada", None)  # kembalikan supaya tes lain memeriksa ulang
+
+
+def test_paket_tanpa_pustaka_yang_menghentikan_program_dianggap_tidak_ada(monkeypatch, tmp_path):
+    """Di Simak edisi Standar kode Python OpenVINO ikut terbungkus, tetapi memuatnya memanggil sys.exit. Aplikasi tidak boleh ikut mati."""
+    (tmp_path / "openvino").mkdir()
+    (tmp_path / "openvino" / "__init__.py").write_text("import sys\nsys.exit('Error: Please set the OPENVINO_LIB_PATHS environment variable.')\n")
+    (tmp_path / "openvino_genai").mkdir()
+    (tmp_path / "openvino_genai" / "__init__.py").write_text("")
+    monkeypatch.syspath_prepend(str(tmp_path))
+    monkeypatch.delitem(sys.modules, "openvino", raising=False)
+    monkeypatch.delitem(sys.modules, "openvino_genai", raising=False)
+    monkeypatch.setattr(mesin_openvino, "_paket_ada", None)
+    try:
+        assert mesin_openvino.paket_terpasang() is False
+        assert mesin_openvino.perangkat_tersedia() == [] and mesin_openvino.daftar_perangkat() == []
+    finally:
+        monkeypatch.setattr(mesin_openvino, "_paket_ada", None)
+
+
 def test_paket_tidak_ada_berarti_tidak_ada_perangkat(monkeypatch):
     monkeypatch.setattr(mesin_openvino, "paket_terpasang", lambda: False)
     assert mesin_openvino.perangkat_tersedia() == []
@@ -138,8 +173,10 @@ def test_model_terpasang_butuh_semua_berkas(tmp_path):
     assert not mesin_openvino.model_terpasang(tmp_path), "satu berkas hilang berarti belum lengkap"
 
 
-def test_daftar_unduhan_model_memakai_versi_tetap_dan_host_yang_diizinkan():
+def test_daftar_unduhan_model_memakai_versi_tetap_dan_host_yang_diizinkan(tmp_path, monkeypatch):
     from notula import lokasi, unduh
+
+    monkeypatch.setattr(lokasi, "MODEL", tmp_path / "models")  # tes tidak boleh bergantung pada model yang ada di laptop pengembang
 
     daftar = unduh.daftar_berkas_openvino()
     assert len(daftar) == len(mesin_openvino.BERKAS_MODEL)
@@ -319,3 +356,102 @@ def test_pilihan_tak_dikenal_ditolak_di_semua_jalur(jembatan_mesin):
 def test_unduh_mesin_tidak_jalan_sendiri(jembatan_mesin):
     j = jembatan_mesin(model=False)
     assert j.info_mesin()["unduhan"]["aktif"] is False, "tidak ada unduhan sebelum pemakai menekan tombol"
+
+
+# Uji kecepatan mesin
+
+def test_persen_beda_menghitung_selisih_kata():
+    from notula import banding_mesin
+
+    assert banding_mesin.persen_beda("selamat siang semua", "selamat siang semua") == 0.0
+    assert banding_mesin.persen_beda("selamat siang semua", "selamat malam semua") == 33.3
+    assert banding_mesin.persen_beda("", "apa saja") is None
+    assert banding_mesin.persen_beda("Selamat, siang!", "[00:01] selamat siang") == 0.0, "tanda baca, huruf besar, dan penanda waktu tidak dihitung"
+
+
+def test_bandingkan_memberi_angka_dan_beda_tanpa_teks():
+    from notula import banding_mesin
+
+    class TranskriptorPalsu:
+        model = object()
+
+        def transkrip_cpu(self, wav, sumber, pembicara):
+            return [HasilSegmen(0, 1, "selamat siang semua")]
+
+    class CepatPalsu:
+        def _muat(self):
+            pass
+
+        def transkrip(self, wav):
+            return [HasilSegmen(0, 1, "selamat malam semua")]
+
+    tahap = []
+    hasil = banding_mesin.bandingkan(TranskriptorPalsu(), CepatPalsu(), "a.wav", 45.0, tahap.append)
+    assert [h["mesin"] for h in hasil] == ["cpu", "openvino-gpu"] and hasil[0]["beda"] is None and hasil[1]["beda"] == 33.3
+    assert all({"muat", "proses", "kali", "nama"} <= set(h) for h in hasil)
+    assert tahap == ["Menguji Standar (CPU)", "Menguji Cepat (GPU Intel)"]
+    assert "selamat" not in str(hasil), "teks transkrip tidak ikut dilaporkan"
+
+
+def test_bandingkan_tanpa_mesin_cepat_hanya_standar():
+    from notula import banding_mesin
+
+    class TranskriptorPalsu:
+        model = object()
+
+        def transkrip_cpu(self, wav, sumber, pembicara):
+            return []
+
+    assert [h["mesin"] for h in banding_mesin.bandingkan(TranskriptorPalsu(), None, "a.wav", 10.0)] == ["cpu"]
+
+
+def test_uji_mesin_tanpa_rekaman_ditolak_dengan_pesan(jembatan_mesin):
+    j = jembatan_mesin()
+    hasil = j.mulai_uji_mesin()
+    assert hasil["ok"] is False and "Belum ada rekaman" in hasil["pesan"]
+    assert j.info_mesin()["uji"]["aktif"] is False
+
+
+def test_uji_mesin_berjalan_di_latar_dan_melaporkan_angka(jembatan_mesin, monkeypatch, tmp_path):
+    import time
+    from notula import banding_mesin
+    from notula.penyimpanan import Penyimpanan
+
+    j = jembatan_mesin(model=False)  # hanya Standar yang bisa diuji
+    simpan = Penyimpanan(j._path_db, j._folder_rekaman)
+    rapat = simpan.buat_rapat("Rapat uji")
+    (rapat.folder / "sistem.wav").write_bytes(b"RIFF")
+    simpan.tutup()
+    monkeypatch.setattr(banding_mesin, "siapkan_contoh", lambda path, tujuan, detik=45.0: 30.0)
+    monkeypatch.setattr(banding_mesin, "bandingkan",
+                        lambda t, m, wav, durasi, tahap=None: [{"mesin": "cpu", "nama": "Standar (CPU)", "muat": 1.0, "proses": 5.0, "kali": 6.0, "beda": None}])
+    assert j.mulai_uji_mesin() == {"ok": True}
+    for _ in range(100):
+        if not j.info_mesin()["uji"]["aktif"]:
+            break
+        time.sleep(0.05)
+    uji = j.info_mesin()["uji"]
+    assert uji["aktif"] is False and uji["galat"] == "" and uji["durasi"] == 30.0 and uji["hasil"][0]["kali"] == 6.0
+
+
+def test_uji_mesin_gagal_dilaporkan_bukan_dilempar(jembatan_mesin, monkeypatch):
+    import time
+    from notula import banding_mesin
+    from notula.penyimpanan import Penyimpanan
+
+    j = jembatan_mesin()
+    simpan = Penyimpanan(j._path_db, j._folder_rekaman)
+    rapat = simpan.buat_rapat("Rapat uji")
+    (rapat.folder / "mikrofon.wav").write_bytes(b"RIFF")
+    simpan.tutup()
+
+    def rusak(path, tujuan, detik=45.0):
+        raise RuntimeError("audio rusak")
+
+    monkeypatch.setattr(banding_mesin, "siapkan_contoh", rusak)
+    assert j.mulai_uji_mesin()["ok"] is True
+    for _ in range(100):
+        if not j.info_mesin()["uji"]["aktif"]:
+            break
+        time.sleep(0.05)
+    assert "gagal" in j.info_mesin()["uji"]["galat"] and "RuntimeError" in j.info_mesin()["uji"]["galat"]

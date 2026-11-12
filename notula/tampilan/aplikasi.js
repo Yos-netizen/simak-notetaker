@@ -714,23 +714,38 @@
         : '<span class="keterangan">Yang diunduh hanya model, dari ' + aman(m.alamat) + '. Tidak ada data Anda yang dikirim.' + (u.galat ? ' <b>' + aman(u.galat) + '</b>' : '') + '</span>' +
           '<div class="baris-tombol"><button type="button" class="tombol-utama" data-aksi="unduhMesin">Unduh model (' + ukuranMb(m.model_mb) + ')</button></div>';
     }
+    var uji = m.uji || {}, barisUji = '';
+    if (uji.aktif) {
+      barisUji = '<div role="status" aria-live="polite"><span class="keterangan">' + aman(uji.tahap) + '… Prosesor dan GPU bekerja beberapa detik.</span></div>';
+    } else if (uji.galat) {
+      barisUji = '<span class="keterangan"><b>' + aman(uji.galat) + '</b></span>';
+    } else if (uji.hasil) {
+      barisUji = '<span class="keterangan">Diuji pada ' + teksAngka(uji.durasi) + ' detik suara dari rekaman terbaru:</span>' + uji.hasil.map(function (x) {
+        return baris(aman(x.nama), 'memuat ' + teksAngka(x.muat) + ' dtk, memproses ' + teksAngka(x.proses) + ' dtk, ' + teksAngka(x.kali) + ' kali lebih cepat dari waktu nyata' +
+          (x.beda != null ? '. Hasilnya berbeda dari Standar di sekitar ' + teksAngka(x.beda) + '% kata. Itu tidak berarti salah: dua pengaturan dari mesin yang sama pun bisa berbeda belasan persen di percakapan.' : ''));
+      }).join('');
+    }
+    var tombolUji = '<div class="baris-tombol"><button type="button" class="tombol-garis" data-aksi="ujiMesin"' + (uji.aktif ? ' disabled' : '') + '>Uji kecepatan</button></div>' +
+      '<span class="keterangan">Memakai potongan ucapan dari rekaman terbaru di laptop ini. Tidak ada yang dikirim keluar' +
+      (m.siap_gpu ? '.' : ', dan hanya Standar yang bisa diuji sampai mesin cepat siap.') + '</span>';
     return '<div class="blok-penyedia"><h3>Mesin transkrip</h3>' +
       '<div class="chip-template" role="radiogroup" aria-label="Mesin transkrip">' + chip('cpu', 'Standar (CPU)') + chip('otomatis', 'Otomatis') +
       chip('openvino-gpu', 'Cepat (GPU Intel)') + '</div>' +
-      '<p class="keterangan">' + penjelasan + '</p>' + status + unduh +
+      '<p class="keterangan">' + penjelasan + '</p>' + status + unduh + tombolUji + barisUji +
       '<span class="keterangan">Hasil bisa sedikit berbeda dari Standar, terutama di rekaman yang kurang jernih. Rapat yang penting sebaiknya tetap Standar.</span></div>';
   }
 
   // Selama model mesin cepat diunduh, ambil kemajuannya setiap detik
   var memantauMesin = false;
   setInterval(function () {
-    if (!api || memantauMesin || !keadaan.mesin || !(keadaan.mesin.unduhan || {}).aktif) return;
+    if (!api || memantauMesin || !keadaan.mesin || !((keadaan.mesin.unduhan || {}).aktif || (keadaan.mesin.uji || {}).aktif)) return;
     memantauMesin = true;
     api.status_unduh_mesin().then(function (h) {
       memantauMesin = false;
       var sebelum = keadaan.mesin;
       keadaan.mesin = h;
       if (h.model_ada && !sebelum.model_ada) beriTahu('Model mesin cepat selesai diunduh. Pilih Cepat (GPU Intel) untuk memakainya.');
+      if ((sebelum.uji || {}).aktif && !(h.uji || {}).aktif) beriTahu('Uji kecepatan selesai.');
       if (keadaan.layar === 'pengaturan' && keadaan.bagianAtur === 'ai') gambarUtama();
     }, function () { memantauMesin = false; });
   }, 1000);
@@ -1832,6 +1847,13 @@
     },
     unduhMesin: function () {
       api.mulai_unduh_mesin().then(function () { return api.status_unduh_mesin(); }).then(function (h) { keadaan.mesin = h; gambarUtama(); });
+    },
+    ujiMesin: function () {
+      api.mulai_uji_mesin().then(function (h) {
+        if (!h.ok) { beriTahu(h.pesan); return; }
+        keadaan.mesin.uji = { aktif: true, tahap: 'Menyiapkan potongan suara' };
+        gambarUtama();
+      });
     },
     batalUnduhMesin: function () {
       api.batal_unduh_mesin().then(function () { beriTahu('Unduhan dihentikan. Tekan Unduh lagi untuk melanjutkan.'); });

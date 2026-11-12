@@ -3,16 +3,39 @@
 
 #define Versi "0.9.0"
 
+; Komponen "mesin cepat" hanya ada bila OpenVINO ikut dibungkus (edisi ringkas tanpa OpenVINO tidak menampilkan pilihannya).
+#if DirExists(SourcePath + "hasil\Simak\_internal\openvino")
+  #define AdaOV
+  #define KompUtama "; Components: utama"
+#else
+  #define KompUtama ""
+#endif
+
+; Pemasang uji (ISCC /DUJI) memakai identitas dan folder sendiri supaya uji pemasangan tidak menyentuh Simak yang sudah terpasang.
+#ifdef UJI
+  #define IdAplikasi "{{0A1B2C3D-4E5F-4A6B-8C7D-9E0F1A2B3C4D}"
+  #define IdPendaftaran "{0A1B2C3D-4E5F-4A6B-8C7D-9E0F1A2B3C4D}"
+  #define NamaAplikasi "Simak uji"
+  #define FolderAplikasi "Simak-uji"
+  #define AkhiranBerkas "-uji"
+#else
+  #define IdAplikasi "{{6C5E3B1A-7D2F-4C8A-9E41-5B0A2F7D3C19}"
+  #define IdPendaftaran "{6C5E3B1A-7D2F-4C8A-9E41-5B0A2F7D3C19}"
+  #define NamaAplikasi "Simak"
+  #define FolderAplikasi "Simak"
+  #define AkhiranBerkas ""
+#endif
+
 [Setup]
-AppId={{6C5E3B1A-7D2F-4C8A-9E41-5B0A2F7D3C19}
-AppName=Simak
+AppId={#IdAplikasi}
+AppName={#NamaAplikasi}
 AppVersion={#Versi}
 AppPublisher=YSB.OAA
-DefaultDirName={autopf}\Simak
-DefaultGroupName=Simak
+DefaultDirName={autopf}\{#FolderAplikasi}
+DefaultGroupName={#NamaAplikasi}
 PrivilegesRequired=lowest
 OutputDir=keluar
-OutputBaseFilename=Simak-Setup-{#Versi}
+OutputBaseFilename=Simak-Setup-{#Versi}{#AkhiranBerkas}
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -22,15 +45,42 @@ DisableProgramGroupPage=yes
 CloseApplications=yes
 RestartApplications=no
 UsePreviousAppDir=yes
-UninstallDisplayName=Simak
+UninstallDisplayName={#NamaAplikasi}
 ArchitecturesInstallIn64BitMode=x64compatible
 ArchitecturesAllowed=x64compatible
+
+#ifdef AdaOV
+[Types]
+Name: "standar"; Description: "Standar (lebih ringan)"
+Name: "lengkap"; Description: "Lengkap, termasuk mesin cepat untuk laptop dengan GPU Intel"
+Name: "kustom"; Description: "Pilih sendiri"; Flags: iscustom
+
+[Components]
+Name: "utama"; Description: "Simak"; Types: standar lengkap kustom; Flags: fixed
+Name: "openvino"; Description: "Mesin cepat untuk GPU Intel (OpenVINO). Menambah sekitar 260 MB di disk. Modelnya (sekitar 828 MB) baru diunduh nanti dari dalam Simak, hanya bila Anda mau."; Types: lengkap
+
+#endif
 
 [Tasks]
 Name: "desktopicon"; Description: "Buat pintasan di Desktop"; GroupDescription: "Pintasan:"
 
 [Files]
-Source: "hasil\Simak\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
+; Mesin cepat dipisah dari program utama: tanpa komponen ini Simak tetap jalan dan hanya memakai Standar (CPU).
+Source: "hasil\Simak\*"; DestDir: "{app}"; Excludes: "_internal\openvino*"; Flags: recursesubdirs createallsubdirs ignoreversion{#KompUtama}
+; Tiap folder _internal\openvino* (paket, pustaka, dan catatan versinya) ditemukan saat kompilasi, jadi tidak bergantung pada nomor versi.
+#ifdef AdaOV
+#define CariOV
+#define HasilOV
+#define NamaFolderOV ""
+#sub BarisOpenVINO
+  #expr NamaFolderOV = FindGetFileName(CariOV)
+Source: "hasil\Simak\_internal\{#NamaFolderOV}\*"; DestDir: "{app}\_internal\{#NamaFolderOV}"; Flags: recursesubdirs createallsubdirs ignoreversion; Components: openvino
+#endsub
+#for {CariOV = HasilOV = FindFirst(SourcePath + "hasil\Simak\_internal\openvino*", faDirectory); HasilOV; HasilOV = FindNext(CariOV)} BarisOpenVINO
+#if CariOV
+  #expr FindClose(CariOV)
+#endif
+#endif
 
 [Icons]
 Name: "{autoprograms}\Simak"; Filename: "{app}\Simak.exe"
@@ -44,7 +94,7 @@ UninstallStatusLabel=Simak dihapus. Rekaman, transkrip, dan model di %LOCALAPPDA
 
 [Code]
 const
-  KunciUninstall = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{6C5E3B1A-7D2F-4C8A-9E41-5B0A2F7D3C19}_is1';
+  KunciUninstall = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{#IdPendaftaran}_is1';
 
 var
   VersiLama, PerintahHapus: String;
@@ -57,11 +107,11 @@ begin
   PerintahHapus := '';
   if RegQueryStringValue(HKCU, KunciUninstall, 'DisplayVersion', VersiLama) then
     RegQueryStringValue(HKCU, KunciUninstall, 'UninstallString', PerintahHapus)
-  else if FileExists(ExpandConstant('{localappdata}\Programs\Simak\unins000.exe')) then
+  else if FileExists(ExpandConstant('{localappdata}\Programs\{#FolderAplikasi}\unins000.exe')) then
   begin
     { Entri pendaftaran hilang, tetapi program dan uninstallernya masih ada di folder bawaan }
     VersiLama := '(lama)';
-    PerintahHapus := ExpandConstant('{localappdata}\Programs\Simak\unins000.exe');
+    PerintahHapus := ExpandConstant('{localappdata}\Programs\{#FolderAplikasi}\unins000.exe');
   end;
 end;
 
