@@ -11,7 +11,7 @@ from pathlib import Path
 
 from rapidfuzz import fuzz
 
-from notula import lokasi, pengaturan
+from notula import lokasi, mesin_openvino, pengaturan
 from notula.glosarium import FILE_GLOSARIUM, baca_glosarium, pilih_petunjuk, urutkan_menurut_frekuensi
 from notula.penyimpanan import Segmen
 from notula.unduh import PESAN_BELUM_ADA, ModelBelumAda
@@ -78,7 +78,11 @@ class Transkriptor:
         self.petunjuk = petunjuk
         self.teks_rapat_lalu = ""  # untuk mengurutkan kamus menurut istilah yang sering muncul
         self.petunjuk_tidak_muat = []  # istilah yang tidak muat di batas Whisper, untuk peringatan
+        self.mesin_aktif = "cpu"  # mesin yang dipakai pada transkrip terakhir: "cpu", "openvino-gpu", atau "openvino-cpu"
+        self.catatan_mesin = ""  # pesan untuk pemakai bila mesin pilihan tidak siap atau gagal lalu jatuh ke CPU
         self._model = None
+        self._mesin_ov = None
+        self._perangkat_ov = None
 
     def _hitung_token(self, teks):
         tokenizer = getattr(self.model, "hf_tokenizer", None)
@@ -105,8 +109,49 @@ class Transkriptor:
             self._model = WhisperModel(str(self.folder_model), device="cpu", compute_type="int8", cpu_threads=jumlah_thread())
         return self._model
 
+    def _mesin_cepat(self):
+        """Mesin OpenVINO sesuai pengaturan `mesin_transkrip`, atau None bila CPU yang dipilih atau mesinnya belum siap.
+
+        Bawaan adalah "cpu" (faster-whisper): pilihan lain hanya dipakai bila pemakai memilihnya, dan selalu ada
+        jalan kembali ke CPU supaya transkrip tidak pernah gagal hanya karena mesin cepatnya bermasalah.
+        """
+        pilihan = pengaturan.baca().get("mesin_transkrip", "cpu")
+        if pilihan not in ("openvino-gpu", "openvino-cpu"):
+            return None
+        perangkat = "GPU" if pilihan.endswith("gpu") else "CPU"
+        folder = lokasi.MODEL / mesin_openvino.FOLDER_MODEL_BAWAAN
+        if self._perangkat_ov is None:
+            self._perangkat_ov = mesin_openvino.perangkat_tersedia()
+        if not (mesin_openvino.paket_terpasang() and mesin_openvino.model_terpasang(folder) and perangkat in self._perangkat_ov):
+            self.catatan_mesin = "Mesin cepat belum siap di laptop ini, jadi Simak memakai CPU."
+            return None
+        if self._mesin_ov is None or self._mesin_ov.perangkat != perangkat:
+            self._mesin_ov = mesin_openvino.MesinOpenVINO(folder, perangkat, self.bahasa)
+        return self._mesin_ov
+
+    def _transkrip_cepat(self, path, sumber, pembicara, kemajuan, batal):
+        """Coba mesin cepat. Mengembalikan daftar segmen, atau None bila tidak dipakai atau gagal (CPU mengambil alih)."""
+        mesin = self._mesin_cepat()
+        if mesin is None:
+            return None
+        try:
+            hasil = mesin.transkrip(path, self._kata_petunjuk(), kemajuan, batal)
+        except Dibatalkan:
+            raise
+        except Exception as e:
+            self._mesin_ov = None
+            self.catatan_mesin = f"Mesin cepat gagal ({type(e).__name__}), jadi Simak memakai CPU."
+            return None
+        self.mesin_aktif = f"openvino-{mesin.perangkat.lower()}"
+        self.catatan_mesin = ""
+        return [Segmen(s.mulai, s.selesai, sumber, pembicara, s.teks) for s in hasil]
+
     def transkrip_jalur(self, path, sumber, pembicara, kemajuan=None, batal=None):
         """Transkrip satu file audio. `kemajuan(fraksi)` dipanggil berkala, `batal()` dicek per segmen."""
+        cepat = self._transkrip_cepat(path, sumber, pembicara, kemajuan, batal)
+        if cepat is not None:
+            return cepat
+        self.mesin_aktif = "cpu"
         segmen_mentah, info = self.model.transcribe(
             str(path),
             language=self.bahasa,
