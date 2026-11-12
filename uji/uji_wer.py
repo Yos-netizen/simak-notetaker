@@ -3,7 +3,8 @@
 Cara pakai (dari folder Notula):
     .venv\\Scripts\\python.exe uji\\uji_wer.py uji\\kunci\\rapat-contoh.txt rekaman\\uji\\...-transkrip-....txt
 
-Timestamp, tanda baca, dan huruf besar diabaikan sebelum dibandingkan.
+Timestamp, tanda baca, dan huruf besar diabaikan sebelum dibandingkan. Ejaan "Bapa" (Alkitab) dan "Bapak"
+(rapat) dianggap sama, karena di rapat yang dipakai hampir selalu "Bapak" dan "Bapa" hanya muncul saat membaca ayat.
 """
 
 import argparse
@@ -13,13 +14,22 @@ from pathlib import Path
 
 import jiwer
 
+# Pasangan ejaan yang dianggap sama (keputusan pemilik, 11-11-2026): ke bentuk Alkitab sebagai pembanding bersama.
+EJAAN_SETARA = [(r"\bbapakku\b", "bapaku"), (r"\bbapaknya\b", "bapanya"), (r"\bbapakmu\b", "bapamu"), (r"\bbapak\b", "bapa")]
+
+
+def setarakan_ejaan(teks):
+    for pola, ganti in EJAAN_SETARA:
+        teks = re.sub(pola, ganti, teks)
+    return teks
+
 
 def rapikan(teks):
     teks = re.sub(r"\[[^\]]*\]", " ", teks)  # buang timestamp [00:01 - 00:05]
     teks = re.sub(r"\((id|en)\)", " ", teks)  # buang label bahasa mode dwibahasa
     teks = teks.lower().replace("-", " ")
     teks = re.sub(r"[^\w\s]", " ", teks)
-    return " ".join(teks.split())
+    return setarakan_ejaan(" ".join(teks.split()))
 
 
 def main():
