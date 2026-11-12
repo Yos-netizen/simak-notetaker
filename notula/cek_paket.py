@@ -87,6 +87,33 @@ def jalankan(tujuan):
     else:
         baris.append("LEWAT model suara belum ada di folder data (tidak diunduh oleh pemeriksaan ini)")
 
-    ringkas = f"HASIL: {sum(b.startswith('LULUS') for b in baris)} lulus, {sum(b.startswith('GAGAL') for b in baris)} gagal"
+    # Mesin cepat (OpenVINO) adalah komponen pilihan di pemasang: diperiksa hanya bila ikut terpasang
+    from notula import mesin_openvino
+
+    if mesin_openvino.paket_terpasang():
+        def perangkat_ov():
+            kode = [p["kode"] for p in mesin_openvino.daftar_perangkat()]
+            return f"perangkat {', '.join(kode)}" if kode else 1 / 0
+
+        cek("OpenVINO memuat dan mengenali perangkat", perangkat_ov)
+        folder_ov = lokasi.MODEL / mesin_openvino.FOLDER_MODEL_BAWAAN
+        if mesin_openvino.model_terpasang(folder_ov):
+            def transkrip_ov():
+                wav = sementara / "c.wav"
+                _wav_contoh(wav)
+                hasil = mesin_openvino.MesinOpenVINO(folder_ov, "CPU").transkrip(wav)
+                return f"{len(hasil)} kalimat dari audio hening"
+            cek("OpenVINO memuat model dan menjalankan transkrip (VAD ikut)", transkrip_ov)
+            if any(p["kode"] == "GPU" for p in mesin_openvino.daftar_perangkat()):
+                def muat_gpu():
+                    mesin_openvino.MesinOpenVINO(folder_ov, "GPU")._muat()
+                    return "model termuat di GPU"
+                cek("OpenVINO memuat model di GPU", muat_gpu)
+        else:
+            baris.append("LEWAT model mesin cepat belum ada di folder data (tidak diunduh oleh pemeriksaan ini)")
+    else:
+        baris.append("LEWAT komponen OpenVINO tidak ikut di pemasang ini")
+
+    ringkas =f"HASIL: {sum(b.startswith('LULUS') for b in baris)} lulus, {sum(b.startswith('GAGAL') for b in baris)} gagal"
     Path(tujuan).write_text("\n".join(baris + [ringkas]) + "\n", encoding="utf-8")
     return 0

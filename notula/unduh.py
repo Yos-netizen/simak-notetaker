@@ -43,6 +43,16 @@ def daftar_berkas():
     ]
 
 
+def daftar_berkas_openvino():
+    """Model OpenVINO (mesin transkrip cepat), versi tetap dari Hugging Face. Terpisah dari model bawaan di atas."""
+    from notula import mesin_openvino as mo
+
+    dasar = f"https://huggingface.co/{mo.REPO_MODEL}/resolve/{mo.REVISI_MODEL}/"
+    folder = lokasi.MODEL / mo.FOLDER_MODEL_BAWAAN
+    return [_berkas("Mesin cepat (OpenVINO)", nama, dasar + nama, folder / nama, round(ukuran / 1_000_000, 1))
+            for nama, ukuran in mo.BERKAS_MODEL]
+
+
 class ModelBelumAda(AITidakTersedia):
     """Model suara belum diunduh: rapat ditahan, bukan gagal, dan dilanjutkan setelah unduhan selesai."""
 
@@ -79,8 +89,10 @@ class Dibatalkan(Exception):
 
 
 class Pengunduh:
-    def __init__(self, berkas=None, boleh_lokal=False, saat_selesai=None):
+    def __init__(self, berkas=None, boleh_lokal=False, saat_selesai=None, daftar=None):
+        """`berkas`: daftar tetap; `daftar`: fungsi yang menyusun daftar saat dibutuhkan (bawaan: model suara dan pembicara)."""
         self._berkas = berkas
+        self._daftar = daftar
         self._boleh_lokal = boleh_lokal
         self._saat_selesai = saat_selesai
         self._kunci = threading.Lock()
@@ -114,7 +126,7 @@ class Pengunduh:
             self._thread.join(detik)
 
     def _kerjakan(self):
-        berkas = self._berkas or daftar_berkas()
+        berkas = self._berkas or (self._daftar or daftar_berkas)()
         kurang = [b for b in berkas if not Path(b["tujuan"]).exists()]
         total = sum(b["perkiraan_mb"] for b in kurang) * 1_000_000 or 1
         selesai_byte = 0

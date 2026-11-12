@@ -20,7 +20,7 @@ import threading
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from notula import ai_lokal, perangkat, unduh, ekspor, glosarium, impor, lokasi, pengaturan, penyedia, putar
+from notula import ai_lokal, banding_mesin, perangkat, unduh, ekspor, glosarium, impor, lokasi, mesin_openvino, pengaturan, penyedia, putar
 from notula import kunci as brankas
 from notula.antrean import AKTIF, NAMA_LANGKAH, persen
 from notula import data_pindah, notulen_lengkap, transkrip_awan
@@ -29,7 +29,7 @@ from notula.layanan import (LAYANAN, POLA_MODEL_AWAN, alamat_layanan, alamat_lai
                             model_usang, nama_layanan)
 from notula.glosarium import tambah_istilah
 from notula.notulen import susun_paket
-from notula.perekam import NAMA_SISTEM, file_audio, perbaiki_wav
+from notula.perekam import NAMA_MIKROFON, NAMA_SISTEM, berkas_audio, file_audio, perbaiki_opus, perbaiki_wav
 from notula.penyimpanan import STATUS_DIREKAM, STATUS_DITRANSKRIP, STATUS_MEREKAM, Penyimpanan, ke_recycle_bin
 from notula.template import ALIAS, ambil_template, daftar_template
 from notula.transkripsi import jam, jumlah_thread, teks_berlabel
@@ -41,12 +41,14 @@ BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "
 # diulang bila pembicara lebih dari delapan
 WARNA_PEMBICARA = ["#1F2937", "#9A4507", "#1A6B3D", "#7B3FB3", "#C0263D", "#0B6A6D", "#6B4E2E", "#46505A"]
 AMBANG_TERDENGAR = 0.05  # puncak suara di atas ini berarti mikrofon menangkap ucapan
-GB_PER_JAM_REKAM = 1.4  # dua jalur WAV stereo 48 kHz selama satu jam
+GB_PER_JAM_REKAM = 1.4  # dua jalur WAV stereo 48 kHz selama satu jam (pengaturan "rekam_wav")
+GB_PER_JAM_OPUS = 0.05  # dua jalur Opus 32 kbps selama satu jam, sekitar 0,03 GB dibulatkan ke atas
 # Pengaturan yang boleh diubah dari halaman Pengaturan, dengan contoh jenis nilainya
 BOLEH_DIATUR = {"nama_pemilik": "", "model_ai": "", "model_whisper": "", "template_bawaan": "",
                 "proses_otomatis": True, "mode_cepat": False, "ukuran_huruf": "", "kepadatan": "", "warna_aksen": "", "lebar_transkrip": "", "gaya": "", "kurangi_efek": False,
-                "jendela_mini": True, "skala_tampilan": 1.0, "tema": "", "model_gemini": ""}
+                "jendela_mini": True, "skala_tampilan": 1.0, "tema": "", "model_gemini": "", "rekam_wav": False, "mesin_transkrip": "cpu"}
 TEMA = ("terang", "gelap", "ikut")
+PILIHAN_MESIN = ("cpu", "otomatis", "openvino-gpu")  # openvino-cpu hanya lewat berkas pengaturan: tidak lebih cepat dari faster-whisper di CPU
 PILIHAN_TAMPILAN = {"ukuran_huruf": ("kecil", "normal", "besar"), "kepadatan": ("nyaman", "ringkas"),
                     "warna_aksen": ("oranye", "biru", "hijau", "hitam"), "lebar_transkrip": ("normal", "lebar"),
                     "gaya": ("bersih", "gradien")}
@@ -196,6 +198,9 @@ class Jembatan:
         self._sumber_mikrofon = daftar_mikrofon
         self._buat_ai = buat_ai or ai_lokal.AILokal
         self._pengunduh = unduh.Pengunduh(saat_selesai=self._lanjutkan_tertahan)
+        self._pengunduh_mesin = unduh.Pengunduh(daftar=unduh.daftar_berkas_openvino)  # model mesin cepat, terpisah dari model bawaan
+        self._perangkat_mesin = None
+        self._uji_mesin = {"aktif": False, "tahap": "", "hasil": None, "durasi": 0.0, "galat": ""}
         self._pencoba = pencoba_mikrofon
         self._buang = buang_berkas or ke_recycle_bin  # tes memakai pengganti supaya Recycle Bin tidak terisi
         self._beri_tahu_windows = beri_tahu or beri_tahu_windows
@@ -591,14 +596,17 @@ class Jembatan:
 
     def _pulihkan_rekaman_terputus(self):
         """Rapat yang masih 'merekam' saat Simak dibuka berarti Simak atau laptop mati saat merekam:
-        perbaiki file WAV-nya, catat durasinya, lalu masukkan ke antrean. Mengembalikan daftar id rapat."""
+        perbaiki file audionya (WAV atau Opus), catat durasinya, lalu masukkan ke antrean. Mengembalikan daftar id rapat."""
         simpan = self._buka()
         dipulihkan = []
         try:
             for rapat in simpan.daftar_rapat():
                 if rapat.status != STATUS_MEREKAM:
                     continue
-                durasi = [perbaiki_wav(p) for p in rapat.folder.glob("*.wav")] if rapat.folder.exists() else []
+                durasi = []
+                if rapat.folder.exists():
+                    durasi = [perbaiki_wav(p) for p in rapat.folder.glob("*.wav")]
+                    durasi += [perbaiki_opus(p) for p in rapat.folder.glob("*.ogg") if ".sedang" not in p.stem]
                 simpan.selesaikan_rekaman(rapat.id, max([d for d in durasi if d] or [0.0]))
                 dipulihkan.append((rapat.id, rapat.jenis))
         finally:
@@ -1002,7 +1010,9 @@ class Jembatan:
 
     def sisa_disk(self):
         bebas = shutil.disk_usage(Path(self._folder_rekaman).anchor or ".").free / 1e9
-        return {"gb": round(bebas, 1), "jam_rekam": int(bebas / GB_PER_JAM_REKAM), "kurang": bebas < GB_PER_JAM_REKAM}
+        per_jam = GB_PER_JAM_REKAM if pengaturan.baca().get("rekam_wav", False) else GB_PER_JAM_OPUS
+        # Ruang sisa kurang dari 1 GB tetap diperingatkan: transkrip dan model AI juga butuh ruang kerja
+        return {"gb": round(bebas, 1), "jam_rekam": min(int(bebas / per_jam), 999), "kurang": bebas < max(per_jam, 1.0)}
 
     def info_perangkat(self, bulan=None):
         """Halaman Perangkat: spesifikasi laptop, saran pengaturan, kecepatan nyata AI laptop, dan pemakaian AI bulan ini.
@@ -1020,6 +1030,97 @@ class Jembatan:
         atur = pengaturan.baca()
         return {"ok": True, "spek": spek, "kecepatan_lokal": kecepatan, "thread_whisper": jumlah_thread(), "pemakaian": pakai,
                 "saran": perangkat.buat_saran(spek, atur.get("model_ai"), kecepatan, atur)}
+
+    # Mesin transkrip: Standar (CPU, faster-whisper), atau cepat lewat OpenVINO (GPU Intel). CPU selalu jadi cadangan.
+
+    def info_mesin(self):
+        """Keadaan mesin transkrip untuk halaman Pengaturan. Hanya membaca: tidak ada yang diunduh atau diubah."""
+        if self._perangkat_mesin is None:  # membaca perangkat memuat OpenVINO: cukup sekali per sesi
+            self._perangkat_mesin = mesin_openvino.daftar_perangkat()
+        folder = lokasi.MODEL / mesin_openvino.FOLDER_MODEL_BAWAAN
+        paket, model_ada = mesin_openvino.paket_terpasang(), mesin_openvino.model_terpasang(folder)
+        kode = {p["kode"] for p in self._perangkat_mesin}
+        pilihan = pengaturan.baca().get("mesin_transkrip", "cpu")
+        return {
+            "ok": True, "pilihan": pilihan if pilihan in PILIHAN_MESIN else "cpu",
+            "paket": paket, "perangkat": self._perangkat_mesin, "model_ada": model_ada,
+            "model_mb": mesin_openvino.UKURAN_MODEL_MB, "alamat": "huggingface.co", "unduhan": self._pengunduh_mesin.status(),
+            "ada_gpu": paket and "GPU" in kode, "siap_gpu": paket and model_ada and "GPU" in kode,
+            "uji": dict(self._uji_mesin),
+        }
+
+    def _audio_untuk_uji(self):
+        """Audio rapat terbaru yang masih ada, atau None. Jalur suara sistem dipilih dulu karena biasanya paling banyak ucapan."""
+        simpan = self._buka()
+        try:
+            for r in simpan.daftar_rapat():
+                for nama in (NAMA_SISTEM, NAMA_MIKROFON):
+                    path = berkas_audio(r.folder, nama)
+                    if path.exists():
+                        return path
+        finally:
+            simpan.tutup()
+        return None
+
+    def mulai_uji_mesin(self):
+        """Bandingkan kecepatan mesin di laptop ini memakai potongan ucapan dari rekaman terbaru. Hanya angka yang dilaporkan."""
+        if self._uji_mesin["aktif"]:
+            return {"ok": False, "pesan": "Pengujian sedang berjalan."}
+        path = self._audio_untuk_uji()
+        if path is None:
+            return {"ok": False, "pesan": "Belum ada rekaman untuk diuji. Rekam atau impor satu rapat dulu."}
+        self._uji_mesin = {"aktif": True, "tahap": "Menyiapkan potongan suara", "hasil": None, "durasi": 0.0, "galat": ""}
+        threading.Thread(target=self._kerjakan_uji_mesin, args=(path,), daemon=True).start()
+        return {"ok": True}
+
+    def _kerjakan_uji_mesin(self, path):
+        from notula.transkripsi import Transkriptor
+
+        def tahap(teks):
+            self._uji_mesin["tahap"] = teks
+
+        try:
+            with tempfile.TemporaryDirectory(prefix="simak-uji-") as folder:
+                wav = Path(folder) / "contoh.wav"
+                durasi = banding_mesin.siapkan_contoh(path, wav)
+                if durasi <= 0:
+                    self._uji_mesin = {"aktif": False, "tahap": "", "hasil": None, "durasi": 0.0,
+                                       "galat": "Tidak ada ucapan yang cukup di rekaman terbaru untuk diuji."}
+                    return
+                info = self.info_mesin()
+                mesin = None
+                if info["siap_gpu"]:
+                    mesin = mesin_openvino.MesinOpenVINO(lokasi.MODEL / mesin_openvino.FOLDER_MODEL_BAWAAN, "GPU")
+                hasil = banding_mesin.bandingkan(Transkriptor(petunjuk=""), mesin, wav, durasi, tahap)
+            self._uji_mesin = {"aktif": False, "tahap": "", "hasil": hasil, "durasi": round(durasi, 1), "galat": ""}
+        except Exception as e:  # pengujian tidak boleh mengganggu Simak: laporkan saja
+            self._uji_mesin = {"aktif": False, "tahap": "", "hasil": None, "durasi": 0.0,
+                               "galat": f"Pengujian gagal ({type(e).__name__}). Coba lagi nanti."}
+
+    def pilih_mesin(self, kode):
+        """Simpan pilihan mesin. Pilihan GPU hanya diterima bila paket, model, dan GPU-nya ada."""
+        if kode not in PILIHAN_MESIN:
+            return {"ok": False, "pesan": "Mesin transkrip tidak dikenal."}
+        info = self.info_mesin()
+        if kode == "openvino-gpu" and not info["siap_gpu"]:
+            if not info["paket"]:
+                return {"ok": False, "pesan": "Komponen mesin cepat belum terpasang di Simak ini."}
+            if not info["ada_gpu"]:
+                return {"ok": False, "pesan": "GPU yang didukung tidak ditemukan di laptop ini."}
+            return {"ok": False, "pesan": "Unduh modelnya dulu."}
+        pengaturan.simpan({"mesin_transkrip": kode})
+        return dict(self.info_mesin(), ok=True)
+
+    def mulai_unduh_mesin(self):
+        """Unduh model mesin cepat. Dipanggil hanya setelah pemakai menekan Unduh."""
+        return {"ok": self._pengunduh_mesin.mulai()}
+
+    def status_unduh_mesin(self):
+        return self.info_mesin()
+
+    def batal_unduh_mesin(self):
+        self._pengunduh_mesin.batal()
+        return True
 
     def ambil_pengaturan(self):
         """Isi halaman Pengaturan: nilai sekarang, pilihan yang tersedia, dan kamus istilah."""
@@ -1064,6 +1165,8 @@ class Jembatan:
                     return {"ok": False, "pesan": "Pilihan tampilan tidak dikenal."}
                 if k == "tema" and v not in TEMA:
                     return {"ok": False, "pesan": "Tema tidak dikenal."}
+                if k == "mesin_transkrip" and v not in PILIHAN_MESIN:
+                    return {"ok": False, "pesan": "Mesin transkrip tidak dikenal."}
                 if k == "model_gemini" and not penyedia.POLA_MODEL.fullmatch(v):
                     return {"ok": False, "pesan": "Nama model Gemini tidak valid. Salin dari AI Studio, misalnya gemini-3.6-flash."}
                 bersih[k] = v

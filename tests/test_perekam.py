@@ -267,8 +267,8 @@ def test_perbaiki_wav_menolak_file_bukan_wav(tmp_path):
     assert path.read_bytes() == b"bukan audio" * 10
 
 
-def test_rekam_sungguhan_satu_detik(tmp_path):
-    """Merekam 1 detik dengan perangkat asli. Dilewati bila komputer tidak punya perangkat WASAPI."""
+def rekam_satu_detik(tmp_path, monkeypatch, rekam_wav):
+    monkeypatch.setattr("notula.pengaturan.baca", lambda: {"rekam_wav": rekam_wav})
     perekam = Perekam()
     try:
         perekam.mulai(tmp_path)
@@ -279,7 +279,118 @@ def test_rekam_sungguhan_satu_detik(tmp_path):
     time.sleep(1.0)
     durasi = perekam.berhenti()
     assert durasi == pytest.approx(1.0, abs=0.3)
+    assert not perekam.merekam
+    return durasi
+
+
+def test_rekam_sungguhan_satu_detik_wav(tmp_path, monkeypatch):
+    """Pengaturan rekam_wav: merekam 1 detik dengan perangkat asli ke WAV. Dilewati bila tidak ada perangkat WASAPI."""
+    durasi = rekam_satu_detik(tmp_path, monkeypatch, rekam_wav=True)
     for nama in (NAMA_MIKROFON, NAMA_SISTEM):
         kanal, laju, frame = baca_wav(tmp_path / nama)
         assert frame / laju == pytest.approx(durasi, abs=0.3)
-    assert not perekam.merekam
+    assert not list(tmp_path.glob("*.ogg"))
+
+
+def test_rekam_sungguhan_satu_detik_opus_bawaan(tmp_path, monkeypatch):
+    """Bawaan: merekam 1 detik dengan perangkat asli langsung ke Opus, tanpa WAV sama sekali."""
+    durasi = rekam_satu_detik(tmp_path, monkeypatch, rekam_wav=False)
+    assert not list(tmp_path.glob("*.wav")), "tidak ada WAV yang ditulis"
+    for nama in ("mikrofon.ogg", "sistem.ogg"):
+        detik, _, kanal, laju = baca_ogg(tmp_path / nama)
+        assert detik == pytest.approx(durasi, abs=0.4) and kanal == 1 and laju == 48000
+
+
+# Merekam langsung ke Opus (.ogg), bukan WAV
+
+def baca_ogg(path):
+    """(detik, jumlah sampel, kanal, laju) hasil membaca file Opus sampai habis."""
+    import av
+
+    with av.open(str(path)) as wadah:
+        st = wadah.streams.audio[0]
+        total = sum(f.samples for f in wadah.decode(audio=0))
+        return total / st.rate, total, st.channels, st.rate
+
+
+def sinus_stereo(jumlah_frame, laju=48000):
+    nilai = [int(0.4 * 32767 * math.sin(2 * math.pi * 440 * i / laju)) for i in range(jumlah_frame)]
+    return struct.pack(f"<{jumlah_frame * 2}h", *[v for v in nilai for _ in range(2)])
+
+
+def test_opus_mono_durasi_sama_dan_jauh_lebih_kecil_dari_wav(tmp_path):
+    jam = JamPalsu()
+    p = PenulisJalur(tmp_path / "m.ogg", 1, LAJU, isi_celah=False, jam=jam)
+    p.mulai(0.0)
+    for _ in range(30):  # 30 blok 0,1 detik = 3 detik
+        p.terima(blok_sinus(1600), 1600)
+    assert p.selesai(3.0) == pytest.approx(3.0)
+    detik, _, kanal, laju = baca_ogg(tmp_path / "m.ogg")
+    assert detik == pytest.approx(3.0, abs=0.1) and kanal == 1 and laju == 48000
+    assert (tmp_path / "m.ogg").stat().st_size < 3 * LAJU * 2 / 4, "jauh di bawah ukuran WAV 3 detik"
+
+
+def test_opus_stereo_48khz_dijadikan_mono(tmp_path):
+    """Mikrofon laptop biasanya 48 kHz stereo: hasilnya mono 48 kHz dengan durasi yang sama."""
+    p = PenulisJalur(tmp_path / "m.ogg", 2, 48000, isi_celah=False, jam=JamPalsu())
+    p.mulai(0.0)
+    for _ in range(20):
+        p.terima(sinus_stereo(4800), 4800)  # 20 x 0,1 detik
+    p.selesai(2.0)
+    detik, _, kanal, laju = baca_ogg(tmp_path / "m.ogg")
+    assert detik == pytest.approx(2.0, abs=0.1) and kanal == 1 and laju == 48000
+
+
+def test_opus_celah_sistem_diisi_hening_dan_jeda_tidak_ikut(tmp_path):
+    jam = JamPalsu()
+    p = PenulisJalur(tmp_path / "s.ogg", 1, LAJU, isi_celah=True, jam=jam)
+    p.mulai(0.0)
+    jam.sekarang = 0.1
+    p.terima(blok_sinus(1600), 1600)
+    p.jeda()
+    jam.sekarang = 30.0
+    p.lanjut()  # 29,9 detik dijeda
+    jam.sekarang = 32.2  # 2,2 detik aktif sejak jeda mulai, termasuk celah 2 detik tanpa data
+    p.terima(blok_sinus(1600), 1600)
+    assert p.selesai(2.3) == pytest.approx(2.3, abs=0.01)
+    detik, *_ = baca_ogg(tmp_path / "s.ogg")
+    assert detik == pytest.approx(2.3, abs=0.1), "jeda 30 detik tidak masuk ke file"
+
+
+def test_opus_file_terpotong_tetap_bisa_dibaca_dan_dipulihkan(tmp_path):
+    """Simak mati mendadak: file dipotong di tengah, durasinya tetap terbaca dari bagian yang utuh."""
+    from notula.perekam import perbaiki_opus
+
+    p = PenulisJalur(tmp_path / "m.ogg", 1, LAJU, isi_celah=False, jam=JamPalsu())
+    p.mulai(0.0)
+    rng = np.random.default_rng(1)
+    for _ in range(100):  # 10 detik derau supaya ukuran file cukup besar untuk dipotong
+        p.terima((rng.integers(-8000, 8000, 1600)).astype("<i2").tobytes(), 1600)
+    p.selesai(10.0)
+    utuh = (tmp_path / "m.ogg").read_bytes()
+    terpotong = tmp_path / "potong.ogg"
+    terpotong.write_bytes(utuh[: int(len(utuh) * 0.6)])
+    durasi = perbaiki_opus(terpotong)
+    assert durasi is not None and 3.0 < durasi < 8.0, "sebagian besar bagian awal tetap terselamatkan"
+    assert perbaiki_opus(tmp_path / "tidak-ada.ogg") is None
+
+
+def test_opus_file_tanpa_audio_dikenali_kosong(tmp_path):
+    from notula.perekam import perbaiki_opus
+
+    p = PenulisJalur(tmp_path / "m.ogg", 1, LAJU, isi_celah=False, jam=JamPalsu())
+    p.selesai(0.0)
+    ada = (tmp_path / "m.ogg").exists()
+    assert not ada or (tmp_path / "m.ogg").stat().st_size < 2048, "kosong atau kepala file saja, supaya hapus_rapat_kosong bisa membuangnya"
+    assert not perbaiki_opus(tmp_path / "m.ogg")
+
+
+def test_opus_ditulis_bisa_dibaca_pemutar_dan_transkrip(tmp_path):
+    """Jalur lama (berkas_audio, putar) menemukan .ogg tanpa perubahan: namanya tetap mikrofon/sistem."""
+    from notula.perekam import berkas_audio
+
+    p = PenulisJalur(tmp_path / "mikrofon.ogg", 1, LAJU, isi_celah=False, jam=JamPalsu())
+    p.mulai(0.0)
+    p.terima(blok_sinus(16000), 16000)
+    p.selesai(1.0)
+    assert berkas_audio(tmp_path, NAMA_MIKROFON) == tmp_path / "mikrofon.ogg"

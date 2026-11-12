@@ -2,6 +2,33 @@
 
 Setiap versi ditulis dengan bahasa sehari-hari dulu, lalu rincian teknis di bagian "Teknis".
 
+## Belum dirilis
+
+### Yang baru, dengan bahasa awam
+
+- **Rekaman tidak lagi berupa WAV yang besar.** Suara langsung disimpan dalam format Opus yang ringan: sekitar 14 MB per jam per jalur, dibanding sekitar 690 MB per jam untuk WAV mikrofon stereo. Hasil transkrip, pemutaran, dan pemisahan pembicara tetap sama karena semuanya sudah bisa membaca Opus. Tombol Padatkan hanya dibutuhkan untuk rapat lama yang masih berupa WAV.
+- **Perkiraan jam rekaman di halaman Pengaturan menyesuaikan** dengan ukuran Opus. Peringatan ruang disk tetap muncul bila sisa kurang dari 1 GB.
+- **Rekaman yang terputus tetap bisa diselamatkan.** Bila Simak atau laptop mati mendadak, bagian yang sudah tersimpan terbaca sampai sekitar satu detik terakhir.
+- **Pilihan mesin transkrip di Pengaturan > AI dan transkrip.** Standar (CPU, seperti sekarang), Otomatis, atau Cepat (GPU Intel). Pada uji di rapat nyata, mode Cepat sekitar 4,5 kali lebih cepat dengan ketepatan setara. Bawaan tetap Standar, dan bila mesin cepat tidak siap atau gagal, Simak otomatis kembali ke Standar.
+- **Unduh model mesin cepat dari dalam Simak** (sekitar 828 MB, dari huggingface.co), hanya setelah Anda menekan Unduh, dan bisa dilanjutkan bila terputus.
+- Mesin cepat hanya muncul sebagai pilihan yang bisa dipakai di laptop dengan GPU Intel. Di laptop lain Simak tetap memakai Standar.
+- **Tombol Uji kecepatan.** Membandingkan Standar dan Cepat di laptop Anda memakai potongan ucapan dari rekaman terbaru. Hanya angka yang ditampilkan (waktu, kelipatan kecepatan, dan seberapa banyak kata yang berbeda); tidak ada yang dikirim keluar.
+- **Pilihan saat memasang.** Pemasang menawarkan Standar (lebih ringan) atau Lengkap (menambah sekitar 260 MB untuk mesin cepat). Model mesin cepat tidak ikut di pemasang: diunduh nanti dari dalam Simak, hanya bila Anda mau.
+
+### Teknis
+
+- `PenulisOpus` (perekam.py) menulis Ogg/Opus mono 48 kHz, 32 kbps lewat PyAV di utas terpisah; callback audio hanya mengantre data. `PenulisJalur` memilih Opus bila path berakhiran `.ogg`.
+- Bawaan Opus; pengaturan tersembunyi `rekam_wav: true` mengembalikan WAV mentah. Bila pemadat Opus tidak bisa dibuka, perekam otomatis memakai WAV.
+- Pemulihan rekaman terputus membaca `.ogg` (`perbaiki_opus`) selain memperbaiki kepala `.wav`. `hapus_rapat_kosong` ikut membuang `.ogg` yang hanya berisi kepala file.
+- Nama logis `mikrofon.wav` dan `sistem.wav` tidak berubah; `berkas_audio` memilih `.ogg` bila WAV tidak ada.
+- `Simak.spec` membungkus OpenVINO bila ada di lingkungan pembangun (`SIMAK_TANPA_OPENVINO=1` membangun edisi ringkas). `Simak.iss` memisahkan folder `_internal\openvino*` sebagai komponen pilihan, ditemukan saat kompilasi; tanpa OpenVINO di hasil bungkus, pilihan komponen tidak muncul. `ISCC /DUJI` membuat pemasang uji dengan identitas dan folder sendiri.
+- `mesin_openvino.paket_terpasang` benar-benar mencoba memuat paketnya (termasuk menangkap `SystemExit` dari paket OpenVINO tanpa pustaka), karena di edisi Standar kode Python paketnya tetap ikut terbungkus.
+- `--cek-paket` ikut memeriksa OpenVINO (perangkat, memuat model, memuat di GPU) bila komponennya terpasang.
+- `notula/banding_mesin.py`: potongan ucapan 45 detik dari rekaman terbaru, diukur di Standar dan Cepat, dilaporkan sebagai angka saja.
+- `notula/mesin_openvino.py`: OpenVINO GenAI (Whisper large-v3-turbo int8, MIT, versi dikunci) dengan VAD Silero dari faster-whisper; potongan ucapan paling lama 28 detik, hanya beam 1 di GPU.
+- `Transkriptor._mesin_cepat` memilih mesin lewat pengaturan `mesin_transkrip` (`cpu`, `otomatis`, `openvino-gpu`).
+- `Jembatan.info_mesin`, `pilih_mesin`, `mulai_unduh_mesin`, `status_unduh_mesin`, `batal_unduh_mesin`; `unduh.Pengunduh` menerima fungsi `daftar` sendiri.
+
 ## 0.9.0 (10-11-2026)
 
 ### Yang baru, dengan bahasa awam
