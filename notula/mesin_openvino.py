@@ -18,7 +18,18 @@ from pathlib import Path
 
 LAJU = 16000
 FOLDER_MODEL_BAWAAN = "openvino-whisper-large-v3-turbo-int8"
-REPO_MODEL = "OpenVINO/whisper-large-v3-turbo-int8-ov"
+REPO_MODEL = "OpenVINO/whisper-large-v3-turbo-int8-ov"  # lisensi MIT, bentuk stateful
+# Versi tetap (commit) model yang sudah diuji 12-11-2026, supaya yang diunduh selalu berkas yang sama
+REVISI_MODEL = "b568445dd5dc8c695bde596f8acbb4694fd6ba64"
+BERKAS_MODEL = (  # (nama berkas, ukuran dalam byte); README dan .gitattributes tidak perlu
+    ("added_tokens.json", 34648), ("config.json", 1192), ("generation_config.json", 3767), ("merges.txt", 493869),
+    ("normalizer.json", 52666), ("openvino_config.json", 622), ("openvino_decoder_model.bin", 172534710),
+    ("openvino_decoder_model.xml", 391642), ("openvino_detokenizer.bin", 736198), ("openvino_detokenizer.xml", 9779),
+    ("openvino_encoder_model.bin", 645332592), ("openvino_encoder_model.xml", 1518660), ("openvino_tokenizer.bin", 1898973),
+    ("openvino_tokenizer.xml", 27091), ("preprocessor_config.json", 357), ("special_tokens_map.json", 2186),
+    ("tokenizer.json", 3930645), ("tokenizer_config.json", 282873), ("vocab.json", 835528),
+)
+UKURAN_MODEL_MB = round(sum(u for _, u in BERKAS_MODEL) / 1_000_000)
 BATAS_POTONGAN = 28.0  # detik; Whisper bekerja dengan jendela 30 detik
 JEDA_GABUNG = 2.0  # ucapan yang berjarak kurang dari ini digabung selama potongan belum melewati batas
 BANTAL = 0.2  # detik hening yang disisakan di kiri dan kanan tiap potongan supaya kata tidak terpotong
@@ -38,9 +49,9 @@ def paket_terpasang():
 
 
 def model_terpasang(folder):
-    """True bila folder model memuat berkas utama OpenVINO."""
+    """True bila semua berkas model ada. Unduhan baru diberi nama asli setelah utuh, jadi ada berarti lengkap."""
     folder = Path(folder)
-    return (folder / "openvino_encoder_model.xml").exists() and (folder / "openvino_decoder_model.xml").exists()
+    return all((folder / nama).exists() for nama, _ in BERKAS_MODEL)
 
 
 def perangkat_tersedia():
@@ -53,6 +64,24 @@ def perangkat_tersedia():
         return [d for d in Core().available_devices if d.split(".")[0] in PERANGKAT]
     except Exception:
         return []
+
+
+def daftar_perangkat():
+    """Perangkat OpenVINO beserta namanya: [{'kode': 'GPU', 'nama': 'Intel(R) Arc(TM) Graphics'}, ...]."""
+    kode = perangkat_tersedia()
+    if not kode:
+        return []
+    from openvino import Core
+
+    inti = Core()
+    hasil = []
+    for k in kode:
+        try:
+            nama = str(inti.get_property(k, "FULL_DEVICE_NAME"))
+        except Exception:
+            nama = k
+        hasil.append({"kode": k, "nama": nama})
+    return hasil
 
 
 def kelompokkan_ucapan(potongan, batas=BATAS_POTONGAN, jeda=JEDA_GABUNG, bantal=BANTAL, total=None):

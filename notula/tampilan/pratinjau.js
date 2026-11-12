@@ -502,4 +502,37 @@
     tutup: function () { return janji(null); }
   };
   Object.assign(window.apiPratinjau, apiRekam);
+
+  // Mesin transkrip tiruan. ?pratinjau=mesinsiap: model sudah ada; ?pratinjau=tanpagpu: tanpa GPU Intel; ?pratinjau=tanpapaket: komponen belum terpasang
+  var adaGpu = !/pratinjau=tanpagpu/.test(location.search), adaPaket = !/pratinjau=tanpapaket/.test(location.search);
+  var mesin = { pilihan: 'cpu', model_ada: /pratinjau=mesinsiap/.test(location.search), unduhan: { aktif: false, persen: 0, berkas: '', galat: '' }, timer: null };
+  function infoMesin() {
+    return { ok: true, pilihan: mesin.pilihan, paket: adaPaket, model_ada: mesin.model_ada, model_mb: 828, alamat: 'huggingface.co',
+      perangkat: adaPaket ? [{ kode: 'CPU', nama: 'Intel(R) Core(TM) Ultra 7 155H' }].concat(adaGpu ? [{ kode: 'GPU', nama: 'Intel(R) Arc(TM) Graphics' }] : []) : [],
+      unduhan: Object.assign({}, mesin.unduhan), ada_gpu: adaPaket && adaGpu, siap_gpu: adaPaket && adaGpu && mesin.model_ada };
+  }
+  Object.assign(window.apiPratinjau, {
+    info_mesin: function () { return janji(infoMesin()); },
+    status_unduh_mesin: function () { return janji(infoMesin()); },
+    pilih_mesin: function (kode) {
+      var i = infoMesin();
+      if (kode === 'openvino-gpu' && !i.siap_gpu) return janji({ ok: false, pesan: !i.paket ? 'Komponen mesin cepat belum terpasang di Simak ini.' : !i.ada_gpu ? 'GPU yang didukung tidak ditemukan di laptop ini.' : 'Unduh modelnya dulu.' });
+      mesin.pilihan = kode;
+      return janji(infoMesin());
+    },
+    mulai_unduh_mesin: function () {
+      if (mesin.unduhan.aktif) return janji({ ok: false });
+      mesin.unduhan = { aktif: true, persen: 0, berkas: 'openvino_encoder_model.bin', galat: '' };
+      mesin.timer = setInterval(function () {
+        mesin.unduhan.persen += 7;
+        if (mesin.unduhan.persen >= 100) { clearInterval(mesin.timer); mesin.unduhan = { aktif: false, persen: 100, berkas: '', galat: '' }; mesin.model_ada = true; }
+      }, 500);
+      return janji({ ok: true });
+    },
+    batal_unduh_mesin: function () {
+      clearInterval(mesin.timer);
+      mesin.unduhan = { aktif: false, persen: 0, berkas: '', galat: 'Unduhan dihentikan. Tekan Unduh lagi untuk melanjutkan.' };
+      return janji(true);
+    }
+  });
 })();

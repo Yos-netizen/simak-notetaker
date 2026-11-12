@@ -129,12 +129,34 @@ def test_paket_tidak_ada_berarti_tidak_ada_perangkat(monkeypatch):
     assert mesin_openvino.perangkat_tersedia() == []
 
 
-def test_model_terpasang_butuh_encoder_dan_decoder(tmp_path):
+def test_model_terpasang_butuh_semua_berkas(tmp_path):
     assert not mesin_openvino.model_terpasang(tmp_path)
-    (tmp_path / "openvino_encoder_model.xml").write_text("x")
-    assert not mesin_openvino.model_terpasang(tmp_path)
-    (tmp_path / "openvino_decoder_model.xml").write_text("x")
+    for nama, _ in mesin_openvino.BERKAS_MODEL:
+        (tmp_path / nama).write_text("x")
     assert mesin_openvino.model_terpasang(tmp_path)
+    (tmp_path / "openvino_encoder_model.bin").unlink()
+    assert not mesin_openvino.model_terpasang(tmp_path), "satu berkas hilang berarti belum lengkap"
+
+
+def test_daftar_unduhan_model_memakai_versi_tetap_dan_host_yang_diizinkan():
+    from notula import lokasi, unduh
+
+    daftar = unduh.daftar_berkas_openvino()
+    assert len(daftar) == len(mesin_openvino.BERKAS_MODEL)
+    assert all(mesin_openvino.REVISI_MODEL in b["url"] and unduh.host_boleh(b["url"]) for b in daftar), "versi dikunci, host dibatasi"
+    assert all(str(b["tujuan"]).startswith(str(lokasi.MODEL / mesin_openvino.FOLDER_MODEL_BAWAAN)) for b in daftar)
+    assert round(sum(b["perkiraan_mb"] for b in daftar)) == mesin_openvino.UKURAN_MODEL_MB == 828
+    assert unduh.keadaan(daftar)["alamat"] == ["huggingface.co"]
+
+
+def test_pengunduh_memakai_fungsi_daftar_sendiri():
+    from notula import unduh
+
+    dipanggil = []
+    pengunduh = unduh.Pengunduh(daftar=lambda: dipanggil.append(1) or [])
+    assert pengunduh.mulai()
+    pengunduh.tunggu(5)
+    assert dipanggil == [1] and pengunduh.status()["selesai"] is True
 
 
 # Pemilihan mesin di Transkriptor
@@ -228,3 +250,72 @@ def test_pembatalan_tidak_dianggap_kegagalan_mesin(monkeypatch):
 def test_pilihan_asal_diabaikan_dan_cpu_dipakai(monkeypatch):
     t = buat_transkriptor(monkeypatch, "mesin-ajaib", mesin=MesinGagal)
     assert [s.teks for s in t.transkrip_jalur("a.wav", "mikrofon", "Rangga")] == ["Dari CPU."]
+
+
+def test_otomatis_memakai_gpu_bila_siap(monkeypatch):
+    t = buat_transkriptor(monkeypatch, "otomatis", mesin=MesinSukses)
+    hasil = t.transkrip_jalur("a.wav", "mikrofon", "Rangga")
+    assert [s.teks for s in hasil] == ["Dari GPU."] and t.mesin_aktif == "openvino-gpu"
+
+
+def test_otomatis_diam_diam_memakai_cpu_bila_belum_siap(monkeypatch):
+    t = buat_transkriptor(monkeypatch, "otomatis", mesin=MesinSukses, siap=False)
+    hasil = t.transkrip_jalur("a.wav", "mikrofon", "Rangga")
+    assert [s.teks for s in hasil] == ["Dari CPU."] and t.catatan_mesin == "", "otomatis tidak perlu minta maaf"
+
+
+# Perintah di jembatan untuk halaman Pengaturan
+
+@pytest.fixture
+def jembatan_mesin(tmp_path, monkeypatch):
+    from notula import lokasi
+    from notula.jembatan import Jembatan
+
+    monkeypatch.setattr(lokasi, "MODEL", tmp_path / "models")
+    j = Jembatan(tmp_path / "uji.db", tmp_path / "rekaman")
+
+    def atur(paket=True, model=True, perangkat=("CPU", "GPU")):
+        monkeypatch.setattr(mesin_openvino, "paket_terpasang", lambda: paket)
+        monkeypatch.setattr(mesin_openvino, "model_terpasang", lambda folder: model)
+        monkeypatch.setattr(mesin_openvino, "daftar_perangkat",
+                            lambda: [{"kode": k, "nama": f"Perangkat {k}"} for k in perangkat] if paket else [])
+        j._perangkat_mesin = None
+        return j
+    return atur
+
+
+def test_info_mesin_bawaan_cpu_dan_menyebut_kesiapan(jembatan_mesin):
+    j = jembatan_mesin()
+    info = j.info_mesin()
+    assert info["pilihan"] == "cpu" and info["siap_gpu"] is True and info["model_mb"] == 828
+    assert [p["kode"] for p in info["perangkat"]] == ["CPU", "GPU"] and info["alamat"] == "huggingface.co"
+    assert info["unduhan"]["aktif"] is False
+    import json
+    json.dumps(info)
+
+
+def test_pilih_mesin_menyimpan_pilihan_yang_sah(jembatan_mesin):
+    j = jembatan_mesin()
+    assert j.pilih_mesin("otomatis")["pilihan"] == "otomatis"
+    assert pengaturan.baca()["mesin_transkrip"] == "otomatis"
+    assert j.pilih_mesin("openvino-gpu")["pilihan"] == "openvino-gpu"
+    assert j.pilih_mesin("cpu")["pilihan"] == "cpu"
+
+
+def test_pilih_gpu_ditolak_dengan_alasan_yang_jelas(jembatan_mesin):
+    assert "belum terpasang" in jembatan_mesin(paket=False).pilih_mesin("openvino-gpu")["pesan"]
+    assert "GPU" in jembatan_mesin(perangkat=("CPU",)).pilih_mesin("openvino-gpu")["pesan"]
+    assert "Unduh" in jembatan_mesin(model=False).pilih_mesin("openvino-gpu")["pesan"]
+    assert pengaturan.baca().get("mesin_transkrip", "cpu") == "cpu", "pilihan yang ditolak tidak tersimpan"
+
+
+def test_pilihan_tak_dikenal_ditolak_di_semua_jalur(jembatan_mesin):
+    j = jembatan_mesin()
+    assert j.pilih_mesin("mesin-ajaib")["ok"] is False
+    assert j.simpan_pengaturan({"mesin_transkrip": "mesin-ajaib"})["ok"] is False
+    assert j.simpan_pengaturan({"mesin_transkrip": "otomatis"})["ok"] is True
+
+
+def test_unduh_mesin_tidak_jalan_sendiri(jembatan_mesin):
+    j = jembatan_mesin(model=False)
+    assert j.info_mesin()["unduhan"]["aktif"] is False, "tidak ada unduhan sebelum pemakai menekan tombol"

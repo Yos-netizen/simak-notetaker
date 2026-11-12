@@ -2,6 +2,21 @@
 
 Setiap versi ditulis dengan bahasa sehari-hari dulu, lalu rincian teknis di bagian "Teknis".
 
+## Belum dirilis
+
+### Yang baru, dengan bahasa awam
+
+- **Pilihan mesin transkrip di Pengaturan > AI dan transkrip.** Standar (CPU, seperti sekarang), Otomatis, atau Cepat (GPU Intel). Pada uji di rapat nyata, mode Cepat sekitar 4,5 kali lebih cepat dengan ketepatan setara. Bawaan tetap Standar, dan bila mesin cepat tidak siap atau gagal, Simak otomatis kembali ke Standar.
+- **Unduh model mesin cepat dari dalam Simak** (sekitar 828 MB, dari huggingface.co), hanya setelah Anda menekan Unduh, dan bisa dilanjutkan bila terputus.
+- Mesin cepat hanya muncul sebagai pilihan yang bisa dipakai di laptop dengan GPU Intel. Di laptop lain Simak tetap memakai Standar.
+
+### Teknis
+
+- `notula/mesin_openvino.py`: OpenVINO GenAI (Whisper large-v3-turbo int8, MIT, versi dikunci) dengan VAD Silero dari faster-whisper; potongan ucapan paling lama 28 detik, hanya beam 1 di GPU.
+- `Transkriptor._mesin_cepat` memilih mesin lewat pengaturan `mesin_transkrip` (`cpu`, `otomatis`, `openvino-gpu`).
+- `Jembatan.info_mesin`, `pilih_mesin`, `mulai_unduh_mesin`, `status_unduh_mesin`, `batal_unduh_mesin`; `unduh.Pengunduh` menerima fungsi `daftar` sendiri.
+- Belum ada: komponen OpenVINO di pemasang dan tombol "Uji kecepatan".
+
 ## 0.9.0 (10-11-2026)
 
 ### Yang baru, dengan bahasa awam

@@ -20,7 +20,7 @@ import threading
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from notula import ai_lokal, perangkat, unduh, ekspor, glosarium, impor, lokasi, pengaturan, penyedia, putar
+from notula import ai_lokal, perangkat, unduh, ekspor, glosarium, impor, lokasi, mesin_openvino, pengaturan, penyedia, putar
 from notula import kunci as brankas
 from notula.antrean import AKTIF, NAMA_LANGKAH, persen
 from notula import data_pindah, notulen_lengkap, transkrip_awan
@@ -45,8 +45,9 @@ GB_PER_JAM_REKAM = 1.4  # dua jalur WAV stereo 48 kHz selama satu jam
 # Pengaturan yang boleh diubah dari halaman Pengaturan, dengan contoh jenis nilainya
 BOLEH_DIATUR = {"nama_pemilik": "", "model_ai": "", "model_whisper": "", "template_bawaan": "",
                 "proses_otomatis": True, "mode_cepat": False, "ukuran_huruf": "", "kepadatan": "", "warna_aksen": "", "lebar_transkrip": "", "gaya": "", "kurangi_efek": False,
-                "jendela_mini": True, "skala_tampilan": 1.0, "tema": "", "model_gemini": ""}
+                "jendela_mini": True, "skala_tampilan": 1.0, "tema": "", "model_gemini": "", "mesin_transkrip": "cpu"}
 TEMA = ("terang", "gelap", "ikut")
+PILIHAN_MESIN = ("cpu", "otomatis", "openvino-gpu")  # openvino-cpu hanya lewat berkas pengaturan: tidak lebih cepat dari faster-whisper di CPU
 PILIHAN_TAMPILAN = {"ukuran_huruf": ("kecil", "normal", "besar"), "kepadatan": ("nyaman", "ringkas"),
                     "warna_aksen": ("oranye", "biru", "hijau", "hitam"), "lebar_transkrip": ("normal", "lebar"),
                     "gaya": ("bersih", "gradien")}
@@ -196,6 +197,8 @@ class Jembatan:
         self._sumber_mikrofon = daftar_mikrofon
         self._buat_ai = buat_ai or ai_lokal.AILokal
         self._pengunduh = unduh.Pengunduh(saat_selesai=self._lanjutkan_tertahan)
+        self._pengunduh_mesin = unduh.Pengunduh(daftar=unduh.daftar_berkas_openvino)  # model mesin cepat, terpisah dari model bawaan
+        self._perangkat_mesin = None
         self._pencoba = pencoba_mikrofon
         self._buang = buang_berkas or ke_recycle_bin  # tes memakai pengganti supaya Recycle Bin tidak terisi
         self._beri_tahu_windows = beri_tahu or beri_tahu_windows
@@ -1021,6 +1024,48 @@ class Jembatan:
         return {"ok": True, "spek": spek, "kecepatan_lokal": kecepatan, "thread_whisper": jumlah_thread(), "pemakaian": pakai,
                 "saran": perangkat.buat_saran(spek, atur.get("model_ai"), kecepatan, atur)}
 
+    # Mesin transkrip: Standar (CPU, faster-whisper), atau cepat lewat OpenVINO (GPU Intel). CPU selalu jadi cadangan.
+
+    def info_mesin(self):
+        """Keadaan mesin transkrip untuk halaman Pengaturan. Hanya membaca: tidak ada yang diunduh atau diubah."""
+        if self._perangkat_mesin is None:  # membaca perangkat memuat OpenVINO: cukup sekali per sesi
+            self._perangkat_mesin = mesin_openvino.daftar_perangkat()
+        folder = lokasi.MODEL / mesin_openvino.FOLDER_MODEL_BAWAAN
+        paket, model_ada = mesin_openvino.paket_terpasang(), mesin_openvino.model_terpasang(folder)
+        kode = {p["kode"] for p in self._perangkat_mesin}
+        pilihan = pengaturan.baca().get("mesin_transkrip", "cpu")
+        return {
+            "ok": True, "pilihan": pilihan if pilihan in PILIHAN_MESIN else "cpu",
+            "paket": paket, "perangkat": self._perangkat_mesin, "model_ada": model_ada,
+            "model_mb": mesin_openvino.UKURAN_MODEL_MB, "alamat": "huggingface.co", "unduhan": self._pengunduh_mesin.status(),
+            "ada_gpu": paket and "GPU" in kode, "siap_gpu": paket and model_ada and "GPU" in kode,
+        }
+
+    def pilih_mesin(self, kode):
+        """Simpan pilihan mesin. Pilihan GPU hanya diterima bila paket, model, dan GPU-nya ada."""
+        if kode not in PILIHAN_MESIN:
+            return {"ok": False, "pesan": "Mesin transkrip tidak dikenal."}
+        info = self.info_mesin()
+        if kode == "openvino-gpu" and not info["siap_gpu"]:
+            if not info["paket"]:
+                return {"ok": False, "pesan": "Komponen mesin cepat belum terpasang di Simak ini."}
+            if not info["ada_gpu"]:
+                return {"ok": False, "pesan": "GPU yang didukung tidak ditemukan di laptop ini."}
+            return {"ok": False, "pesan": "Unduh modelnya dulu."}
+        pengaturan.simpan({"mesin_transkrip": kode})
+        return dict(self.info_mesin(), ok=True)
+
+    def mulai_unduh_mesin(self):
+        """Unduh model mesin cepat. Dipanggil hanya setelah pemakai menekan Unduh."""
+        return {"ok": self._pengunduh_mesin.mulai()}
+
+    def status_unduh_mesin(self):
+        return self.info_mesin()
+
+    def batal_unduh_mesin(self):
+        self._pengunduh_mesin.batal()
+        return True
+
     def ambil_pengaturan(self):
         """Isi halaman Pengaturan: nilai sekarang, pilihan yang tersedia, dan kamus istilah."""
         atur = pengaturan.baca()
@@ -1064,6 +1109,8 @@ class Jembatan:
                     return {"ok": False, "pesan": "Pilihan tampilan tidak dikenal."}
                 if k == "tema" and v not in TEMA:
                     return {"ok": False, "pesan": "Tema tidak dikenal."}
+                if k == "mesin_transkrip" and v not in PILIHAN_MESIN:
+                    return {"ok": False, "pesan": "Mesin transkrip tidak dikenal."}
                 if k == "model_gemini" and not penyedia.POLA_MODEL.fullmatch(v):
                     return {"ok": False, "pesan": "Nama model Gemini tidak valid. Salin dari AI Studio, misalnya gemini-3.6-flash."}
                 bersih[k] = v

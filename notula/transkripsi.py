@@ -116,6 +116,9 @@ class Transkriptor:
         jalan kembali ke CPU supaya transkrip tidak pernah gagal hanya karena mesin cepatnya bermasalah.
         """
         pilihan = pengaturan.baca().get("mesin_transkrip", "cpu")
+        otomatis = pilihan == "otomatis"  # GPU bila siap; bila tidak, CPU tanpa pesan (pemakai tidak meminta GPU secara khusus)
+        if otomatis:
+            pilihan = "openvino-gpu"
         if pilihan not in ("openvino-gpu", "openvino-cpu"):
             return None
         perangkat = "GPU" if pilihan.endswith("gpu") else "CPU"
@@ -123,7 +126,8 @@ class Transkriptor:
         if self._perangkat_ov is None:
             self._perangkat_ov = mesin_openvino.perangkat_tersedia()
         if not (mesin_openvino.paket_terpasang() and mesin_openvino.model_terpasang(folder) and perangkat in self._perangkat_ov):
-            self.catatan_mesin = "Mesin cepat belum siap di laptop ini, jadi Simak memakai CPU."
+            if not otomatis:
+                self.catatan_mesin = "Mesin cepat belum siap di laptop ini, jadi Simak memakai CPU."
             return None
         if self._mesin_ov is None or self._mesin_ov.perangkat != perangkat:
             self._mesin_ov = mesin_openvino.MesinOpenVINO(folder, perangkat, self.bahasa)
