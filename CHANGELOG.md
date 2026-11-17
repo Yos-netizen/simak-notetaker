@@ -2,7 +2,7 @@
 
 Setiap versi ditulis dengan bahasa sehari-hari dulu, lalu rincian teknis di bagian "Teknis".
 
-## Belum dirilis
+## 0.10.0 (12-11-2026)
 
 ### Yang baru, dengan bahasa awam
 
