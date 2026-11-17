@@ -2,6 +2,16 @@
 
 Setiap versi ditulis dengan bahasa sehari-hari dulu, lalu rincian teknis di bagian "Teknis".
 
+## 0.10.1 (17-11-2026)
+
+### Yang diperbaiki, dengan bahasa awam
+
+- **Kunci API tidak lagi hilang saat ditempel.** Selama model mesin cepat atau Uji kecepatan berjalan, halaman Pengaturan digambar ulang tiap detik dan itu menghapus apa yang sedang diketik atau ditempel di kolom lain, misalnya kunci Groq. Sekarang hanya blok Mesin transkrip yang diperbarui, jadi kolom lain tidak tersentuh.
+
+### Teknis
+
+- Blok mesin diberi `id="blokMesin"`; pemantauan unduhan dan uji memperbarui hanya blok itu (`outerHTML`), tidak memanggil `gambarUtama()`.
+
 ## 0.10.0 (12-11-2026)
 
 ### Yang baru, dengan bahasa awam

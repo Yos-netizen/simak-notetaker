@@ -728,7 +728,7 @@
     var tombolUji = '<div class="baris-tombol"><button type="button" class="tombol-garis" data-aksi="ujiMesin"' + (uji.aktif ? ' disabled' : '') + '>Uji kecepatan</button></div>' +
       '<span class="keterangan">Memakai potongan ucapan dari rekaman terbaru di laptop ini. Tidak ada yang dikirim keluar' +
       (m.siap_gpu ? '.' : ', dan hanya Standar yang bisa diuji sampai mesin cepat siap.') + '</span>';
-    return '<div class="blok-penyedia"><h3>Mesin transkrip</h3>' +
+    return '<div class="blok-penyedia" id="blokMesin"><h3>Mesin transkrip</h3>' +
       '<div class="chip-template" role="radiogroup" aria-label="Mesin transkrip">' + chip('cpu', 'Standar (CPU)') + chip('otomatis', 'Otomatis') +
       chip('openvino-gpu', 'Cepat (GPU Intel)') + '</div>' +
       '<p class="keterangan">' + penjelasan + '</p>' + status + unduh + tombolUji + barisUji +
@@ -746,7 +746,10 @@
       keadaan.mesin = h;
       if (h.model_ada && !sebelum.model_ada) beriTahu('Model mesin cepat selesai diunduh. Pilih Cepat (GPU Intel) untuk memakainya.');
       if ((sebelum.uji || {}).aktif && !(h.uji || {}).aktif) beriTahu('Uji kecepatan selesai.');
-      if (keadaan.layar === 'pengaturan' && keadaan.bagianAtur === 'ai') gambarUtama();
+      // Hanya blok mesin yang digambar ulang. Menggambar ulang seluruh halaman akan menghapus apa yang sedang diketik atau
+      // ditempel di kolom lain (misalnya kunci API), karena unduhan dipantau setiap detik.
+      var blok = document.getElementById('blokMesin');
+      if (keadaan.layar === 'pengaturan' && keadaan.bagianAtur === 'ai' && blok) blok.outerHTML = gambarMesin();
     }, function () { memantauMesin = false; });
   }, 1000);
 
