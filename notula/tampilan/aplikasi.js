@@ -10,6 +10,7 @@
     info: { nama: 'Simak', pemilik: '' },
     daftar: [], pilih: null, rapat: null,
     tab: 'ringkasan', template: null, ringkasan: null,
+    sunting: null, koreksi: null, riwayat: null,  // sunting/koreksi/riwayat ringkasan; masing-masing mencatat `kunci` (rapat|template)
     transkripBuka: false, sorot: -1,
     sidebar: 'buka', melayang: false, besar: false, cari: '', paksaBuka: false
   };
@@ -1104,18 +1105,95 @@
     var status = ring.masalah.length
       ? '<span class="lencana masalah">Pemeriksa: ' + ring.masalah.length + ' masalah</span>'
       : '<span class="lencana lulus">' + ikon.centang + 'Diperiksa otomatis: LULUS</span>';
+    var kunci = kunciRingkasan();
+    var menyunting = keadaan.sunting && keadaan.sunting.kunci === kunci;
+    var tombolRiwayat = ring.jumlah_riwayat
+      ? '<button type="button" class="tombol-kecil" data-aksi="ubahRiwayat" aria-expanded="' + !!(keadaan.riwayat && keadaan.riwayat.kunci === kunci) +
+        '" title="Versi ringkasan sebelumnya, bisa dikembalikan">Riwayat (' + ring.jumlah_riwayat + ')</button>' : '';
     return chip +
-      '<div class="status-periksa">' + status + '<span class="keterangan">' + aman(ring.sumber) + '. Klik waktu untuk melihat kalimat aslinya.</span>' +
+      '<div class="status-periksa">' + status +
+      (ring.diubah ? '<span class="lencana disunting" title="Ringkasan ini sudah diubah dari hasil asli AI">Disunting ' + aman(waktuUbah(ring.diubah)) + '</span>' : '') +
+      '<span class="keterangan">' + aman(ring.sumber) + '. Klik waktu untuk melihat kalimat aslinya.</span>' +
+      '<span class="aksi-ringkasan">' +
+      (menyunting ? '' :
+        '<button type="button" class="tombol-kecil" data-aksi="mulaiSunting" title="Ubah teks ringkasan sendiri. Versi lama tersimpan di Riwayat.">Sunting</button>' +
+        '<button type="button" class="tombol-kecil" data-aksi="bukaKoreksi" title="Tulis koreksinya, AI memperbaiki bagian yang berkaitan. Anda memeriksa dulu sebelum disimpan.">Koreksi dengan AI</button>' + tombolRiwayat) +
       '<button type="button" class="tombol-kecil" data-aksi="salinNotulen" title="Salin notulen lengkap: peserta, ringkasan, bab, tindak lanjut, dan transkrip. Nama dan lembaga diperiksa dulu.">Salin notulen</button>' +
-      '<button type="button" class="tombol-kecil" data-aksi="buatRingkasan" title="Buat ulang ringkasan dengan template ini">Buat ulang</button></div>' +
+      '<button type="button" class="tombol-kecil" data-aksi="buatRingkasan" title="Buat ulang ringkasan dengan template ini. Versi yang sekarang tetap tersimpan di Riwayat.">Buat ulang</button></span></div>' +
+      '<div id="blokKoreksi">' + gambarKoreksi(r) + '</div>' + gambarRiwayat(r) +
       (ring.masalah.length ? '<ul class="daftar-masalah">' + ring.masalah.map(function (m) { return '<li>' + aman(m) + '</li>'; }).join('') + '</ul>' : '') +
       (ring.nama_berubah ? '<div class="peringatan"><b>Nama pembicara sudah diganti sejak ringkasan ini dibuat.</b> Ringkasan masih memakai nama lama.</div>' : '') +
       (r.catatan_awan ? '<div class="peringatan dengan-tutup"><span><b>Catatan AI awan.</b> ' + aman(r.catatan_awan) +
         (r.bab.length ? '' : ' Bab rapat belum dibuat; tekan Buat ulang bila ingin mencobanya lagi.') + '</span>' +
         '<button type="button" class="tutup-peringatan" data-aksi="tutupCatatanAwan" aria-label="Tutup catatan ini" title="Tutup">&times;</button></div>' : '') +
       gambarBab(r) +
-      '<div class="muncul" style="display:flex;flex-direction:column;gap:16px">' +
-      markdownKeKartu(ring.isi, { tugasSelesai: new Set(r.tugas_selesai || []) }) + '</div>' + gambarUsulan(r);
+      (menyunting ? gambarEditor() :
+        '<div class="muncul" style="display:flex;flex-direction:column;gap:16px">' +
+        markdownKeKartu(ring.isi, { tugasSelesai: new Set(r.tugas_selesai || []) }) + '</div>') + gambarUsulan(r);
+  }
+
+  // Sunting, koreksi, dan riwayat ringkasan
+
+  function kunciRingkasan() { return (keadaan.rapat ? keadaan.rapat.id : '') + '|' + keadaan.template; }
+
+  function waktuUbah(iso) {
+    var d = new Date(iso);
+    return isNaN(d) ? '' : d.toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  }
+
+  function gambarEditor() {
+    return '<article class="kartu kartu-sunting"><h2>Sunting ringkasan</h2>' +
+      '<span class="keterangan">Ubah teks langsung. Format: judul bagian diawali ##, daftar diawali tanda -, rujukan waktu seperti [12:30]. ' +
+      'Versi sebelumnya tersimpan di Riwayat, jadi bisa dikembalikan.</span>' +
+      '<textarea id="teksSunting" class="isian-panjang" rows="20" spellcheck="true" aria-label="Isi ringkasan" data-masukan="sunting">' + aman(keadaan.sunting.teks) + '</textarea>' +
+      '<div class="baris-aksi"><button type="button" class="tombol-utama" data-aksi="simpanSunting">Simpan suntingan</button>' +
+      '<button type="button" class="tombol-garis" data-aksi="batalSunting">Batal</button></div></article>';
+  }
+
+  function gambarKoreksi(r) {
+    var k = keadaan.koreksi;
+    if (!k || k.kunci !== kunciRingkasan()) return '';
+    var aksiTutup = '<button type="button" class="tombol-garis kecil" data-aksi="tutupKoreksi">Tutup</button>';
+    if (k.fase === 'kerja') {
+      return '<div class="kotak-menulis muncul" aria-live="polite"><div class="baris-menulis"><span class="titik-denyut nila"></span>' +
+        '<b>AI sedang memperbaiki ringkasan</b><span class="keterangan">Hanya bagian yang berkaitan dengan koreksi Anda. Belum ada yang disimpan.</span>' +
+        '<button type="button" class="tombol-kecil" data-aksi="batalkanKoreksi">Batalkan</button></div></div>';
+    }
+    if (k.fase === 'usulan') {
+      var perubahan = (k.perubahan || []).map(function (p) {
+        return '<div class="perubahan">' +
+          (p.sebelum ? '<div class="sebelum"><span class="penanda">Sebelum</span>' + aman(p.sebelum) + '</div>' : '') +
+          (p.sesudah ? '<div class="sesudah"><span class="penanda">Sesudah</span>' + aman(p.sesudah) + '</div>' : '') + '</div>';
+      }).join('');
+      return '<article class="kartu kartu-koreksi"><h2>Usulan perbaikan</h2>' +
+        '<span class="keterangan">Periksa perubahan di bawah. Ringkasan baru disimpan hanya bila Anda menekan Terapkan; versi lama tetap ada di Riwayat.</span>' +
+        perubahan +
+        (k.masalah_baru && k.masalah_baru.length ? '<div class="peringatan"><b>Pemeriksa otomatis menemukan hal baru pada usulan ini:</b><ul>' +
+          k.masalah_baru.map(function (m) { return '<li>' + aman(m) + '</li>'; }).join('') + '</ul></div>' : '') +
+        '<div class="baris-aksi"><button type="button" class="tombol-utama" data-aksi="terapkanKoreksi">Terapkan perbaikan</button>' +
+        '<button type="button" class="tombol-garis" data-aksi="buangKoreksi">Buang usulan</button></div></article>';
+    }
+    return '<article class="kartu kartu-koreksi"><h2>Koreksi dengan AI</h2>' +
+      '<span class="keterangan">Tulis apa yang salah dan yang benar, dengan bahasa biasa. Contoh: Kegiatan berlangsung 29 November sampai 20 Desember, bukan hanya 6 Desember.' +
+      (r.rahasia ? ' Rapat ini Rahasia, jadi hanya AI di laptop yang dipakai.' : '') + '</span>' +
+      (k.galat ? '<div class="peringatan">' + aman(k.galat) + '</div>' : '') +
+      '<textarea id="teksKoreksi" class="isian-panjang" rows="3" maxlength="600" placeholder="Tulis koreksinya di sini" aria-label="Koreksi untuk ringkasan" data-masukan="koreksi">' +
+      aman(k.teks || '') + '</textarea>' +
+      '<div class="baris-aksi"><button type="button" class="tombol-utama" data-aksi="kirimKoreksi">Minta AI memperbaiki</button>' + aksiTutup + '</div></article>';
+  }
+
+  function gambarRiwayat(r) {
+    var h = keadaan.riwayat;
+    if (!h || h.kunci !== kunciRingkasan()) return '';
+    if (!h.daftar) return '<div class="keterangan">Memuat riwayat…</div>';
+    if (!h.daftar.length) return '<article class="kartu"><h2>Riwayat ringkasan</h2><span class="keterangan">Belum ada versi lama.</span></article>';
+    return '<article class="kartu kartu-riwayat"><h2>Riwayat ringkasan</h2>' +
+      '<span class="keterangan">Versi lama, terbaru di atas. Mengembalikan tidak menghapus apa pun: versi yang sekarang ikut masuk riwayat.</span>' +
+      '<ul class="daftar-riwayat">' + h.daftar.map(function (v) {
+        return '<li><div><b>' + aman(waktuUbah(v.diganti)) + '</b> <span class="keterangan">' + aman(v.alasan) + '</span>' +
+          '<div class="awal-riwayat">' + aman(v.awal) + '</div></div>' +
+          '<button type="button" class="tombol-kecil" data-aksi="kembalikanRingkasan" data-id="' + v.id + '">Kembalikan</button></li>';
+      }).join('') + '</ul></article>';
   }
 
   function gambarBab(r) {
@@ -1594,6 +1672,27 @@
       if (el && teks) el.innerHTML = markdownKeKartu(teks);
     }, function () { memintaTeks = false; });
   }, 700);
+
+  // Kotak koreksi digambar sendiri (tanpa menggambar ulang halaman), supaya ketikan di isian lain tidak hilang
+  function segarkanKoreksi() {
+    var el = document.getElementById('blokKoreksi');
+    if (el) el.innerHTML = gambarKoreksi(keadaan.rapat);
+  }
+
+  // Selama AI memperbaiki ringkasan, tanyakan keadaannya setiap 0,8 detik
+  var memantauKoreksi = false;
+  setInterval(function () {
+    var k = keadaan.koreksi;
+    if (!api || MINI || memantauKoreksi || !k || k.fase !== 'kerja') return;
+    memantauKoreksi = true;
+    api.status_koreksi_ringkasan().then(function (st) {
+      memantauKoreksi = false;
+      if (!keadaan.koreksi || keadaan.koreksi !== k || k.fase !== 'kerja' || st.aktif) return;
+      if (st.ada_usulan) { k.fase = 'usulan'; k.perubahan = st.perubahan; k.masalah_baru = st.masalah_baru; k.galat = ''; }
+      else { k.fase = 'isi'; k.galat = st.galat || ''; }
+      segarkanKoreksi();
+    }, function () { memantauKoreksi = false; });
+  }, 800);
 
   // Aksi
 
@@ -2283,6 +2382,87 @@
         return segarkan();
       });
     },
+    // Sunting manual
+    mulaiSunting: function () {
+      keadaan.koreksi = null;
+      keadaan.sunting = { kunci: kunciRingkasan(), teks: keadaan.ringkasan.isi };
+      gambarUtama();
+      var el = document.getElementById('teksSunting');
+      if (el) el.focus();
+    },
+    batalSunting: function () { keadaan.sunting = null; gambarUtama(); },
+    simpanSunting: function () {
+      var r = keadaan.rapat, s = keadaan.sunting;
+      if (!s) return;
+      api.sunting_ringkasan(r.id, keadaan.template, s.teks).then(function (h) {
+        if (!h.ok) { beriTahu(h.pesan); return; }
+        keadaan.sunting = null;
+        keadaan.ringkasan = h;
+        keadaan.riwayat = null;
+        beriTahu(h.berubah ? 'Suntingan disimpan. Versi sebelumnya ada di Riwayat.' : 'Tidak ada yang berubah.');
+        gambarUtama();
+      });
+    },
+    // Koreksi dengan AI: hasilnya usulan dulu, baru disimpan saat Terapkan
+    bukaKoreksi: function () {
+      keadaan.sunting = null;
+      keadaan.koreksi = { kunci: kunciRingkasan(), fase: 'isi', teks: '', galat: '' };
+      gambarUtama();
+      var el = document.getElementById('teksKoreksi');
+      if (el) el.focus();
+    },
+    tutupKoreksi: function () { keadaan.koreksi = null; gambarUtama(); },
+    kirimKoreksi: function () {
+      var k = keadaan.koreksi, r = keadaan.rapat;
+      if (!k) return;
+      api.mulai_koreksi_ringkasan(r.id, keadaan.template, k.teks).then(function (h) {
+        if (!h.ok) { k.galat = h.pesan; segarkanKoreksi(); return; }
+        k.galat = ''; k.fase = 'kerja';
+        segarkanKoreksi();
+      });
+    },
+    batalkanKoreksi: function () {
+      api.batalkan_koreksi_ringkasan();  // pemantau mengubah tampilan saat AI berhenti
+    },
+    buangKoreksi: function () {
+      api.batalkan_koreksi_ringkasan().then(function () {
+        if (keadaan.koreksi) { keadaan.koreksi.fase = 'isi'; keadaan.koreksi.perubahan = []; }
+        segarkanKoreksi();
+      });
+    },
+    terapkanKoreksi: function () {
+      var k = keadaan.koreksi, r = keadaan.rapat;
+      if (!k) return;
+      api.terapkan_koreksi_ringkasan(r.id, keadaan.template, k.teks).then(function (h) {
+        if (!h.ok) { beriTahu(h.pesan); return; }
+        keadaan.koreksi = null;
+        keadaan.ringkasan = h;
+        keadaan.riwayat = null;
+        beriTahu('Perbaikan diterapkan. Versi sebelumnya ada di Riwayat.');
+        gambarUtama();
+      });
+    },
+    // Riwayat versi
+    ubahRiwayat: function () {
+      var kunci = kunciRingkasan();
+      if (keadaan.riwayat && keadaan.riwayat.kunci === kunci) { keadaan.riwayat = null; gambarUtama(); return; }
+      var r = keadaan.rapat, kode = keadaan.template;
+      keadaan.riwayat = { kunci: kunci, daftar: null };
+      gambarUtama();
+      api.riwayat_ringkasan(r.id, kode).then(function (h) {
+        if (keadaan.riwayat && keadaan.riwayat.kunci === kunci) { keadaan.riwayat.daftar = h.riwayat || []; gambarUtama(); }
+      });
+    },
+    kembalikanRingkasan: function (el) {
+      var r = keadaan.rapat;
+      api.kembalikan_ringkasan(r.id, keadaan.template, Number(el.dataset.id)).then(function (h) {
+        if (!h.ok) { beriTahu(h.pesan); return; }
+        keadaan.ringkasan = h;
+        keadaan.riwayat = null;
+        beriTahu('Ringkasan dikembalikan ke versi lama. Versi sebelumnya ada di Riwayat.');
+        gambarUtama();
+      });
+    },
     centangTugas: function (el) {
       var r = keadaan.rapat;
       var selesai = el.getAttribute('aria-pressed') !== 'true';
@@ -2312,6 +2492,9 @@
   });
 
   document.addEventListener('input', function (e) {
+    // Isian sunting dan koreksi hanya dicatat; layar tidak digambar ulang supaya ketikan tidak hilang
+    if (e.target.dataset.masukan === 'sunting' && keadaan.sunting) keadaan.sunting.teks = e.target.value;
+    if (e.target.dataset.masukan === 'koreksi' && keadaan.koreksi) keadaan.koreksi.teks = e.target.value;
     if (e.target.dataset.masukan === 'cari') {
       keadaan.cari = e.target.value;
       cariIsi();

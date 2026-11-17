@@ -36,7 +36,9 @@ ATURAN_UMUM = """ATURAN WAJIB
 5. Jika PIC atau tenggat tidak disebut, tulis BELUM DITENTUKAN. Jangan menebak dari konteks.
 6. Rujukan waktu ditulis [mm:ss] persis seperti waktu mulai baris transkrip yang menjadi dasarnya. Jangan membuat waktu yang tidak ada di transkrip.
 7. Transkrip dibuat mesin dan bisa salah dengar. Eja istilah dan nama sesuai KAMUS bila ada. Jangan mengubah makna.
-8. Nama atau label pembicara dipakai apa adanya."""
+8. Nama atau label pembicara dipakai apa adanya.
+9. Bila di tengah atau akhir rapat ada koreksi atau perubahan (tanggal, angka, nama, keputusan yang diralat atau diperluas), pakai versi TERAKHIR yang disebut, jangan versi pertama. Jangan menulis keduanya sebagai fakta yang berlaku.
+10. Tanggal atau waktu yang berupa rentang ditulis lengkap dari awal sampai akhir (misalnya 29 November sampai 20 Desember), dengan menggabungkan semua bagian rapat yang menyebutnya. Jangan hanya menulis salah satu ujungnya."""
 
 
 @dataclass

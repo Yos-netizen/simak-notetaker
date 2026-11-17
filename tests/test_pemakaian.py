@@ -49,7 +49,7 @@ class AwanPalsu:
 def test_migrasi_v5_menambah_tabel_tanpa_menyentuh_data(tmp_path):
     db = tmp_path / "a.db"
     p = Penyimpanan(db, tmp_path / "r")
-    assert migrasi.versi(p.db) == 5
+    assert migrasi.versi(p.db) == migrasi.VERSI_TERBARU
     kolom = [b[1] for b in p.db.execute("PRAGMA table_info(pemakaian)")]
     assert kolom == ["id", "rapat_id", "dibuat", "sumber", "layanan", "model", "token_masuk", "token_keluar", "detik"]
     p.tutup()

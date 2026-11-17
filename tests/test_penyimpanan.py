@@ -166,7 +166,7 @@ def test_ringkasan_per_template(simpan):
     simpan.simpan_ringkasan(rapat.id, "notulen", "# Notulen", "tempel", ["PIC kosong: x"])
     simpan.simpan_ringkasan(rapat.id, "ringkasan-umum", "## Ringkasan\nv2", "qwen3.5:4b")
     assert simpan.ambil_ringkasan(rapat.id, "ringkasan-umum") == {
-        "isi": "## Ringkasan\nv2", "model": "qwen3.5:4b", "masalah": [], "peserta": []}
+        "isi": "## Ringkasan\nv2", "model": "qwen3.5:4b", "masalah": [], "peserta": [], "diubah": ""}
     assert simpan.ambil_ringkasan(rapat.id, "notulen")["masalah"] == ["PIC kosong: x"]
     assert set(simpan.daftar_ringkasan(rapat.id)) == {"ringkasan-umum", "notulen"}
     assert simpan.ambil_ringkasan(rapat.id, "rapat-proyek") is None
@@ -211,7 +211,7 @@ def test_tabel_ringkasan_lama_tanpa_kolom_peserta_dibuka_aman(tmp_path):
     db.close()
     p = Penyimpanan(tmp_path / "lama.db", tmp_path / "rekaman")
     assert p.ambil_ringkasan(1, "ringkasan-umum") == {
-        "isi": "isi lama", "model": "qwen3.5:4b", "masalah": [], "peserta": []}
+        "isi": "isi lama", "model": "qwen3.5:4b", "masalah": [], "peserta": [], "diubah": ""}
     p.tutup()
 
 

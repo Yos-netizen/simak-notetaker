@@ -2,7 +2,9 @@
 dan usulan istilah baru untuk kamus.
 """
 
+import difflib
 import json
+import re
 from dataclasses import dataclass, field
 
 from notula.glosarium import baca_glosarium, betulkan_ejaan, teks_untuk_perintah
@@ -47,7 +49,9 @@ PERINTAH_CATATAN_BAGIAN = """Kamu mencatat rapat panjang yang dibagi menjadi beb
 ({mulai} sampai {akhir}). Buat catatan rinci dalam Bahasa Indonesia untuk bagian ini saja:
 - topik yang dibahas, keputusan, tindak lanjut (siapa, apa, kapan), angka, nama, dan pertanyaan yang belum terjawab;
 - setiap butir diakhiri rujukan waktu [mm:ss] yang persis ada di transkrip;
-- eja istilah sesuai KAMUS; jangan mengarang isi yang tidak ada di transkrip.
+- eja istilah sesuai KAMUS; jangan mengarang isi yang tidak ada di transkrip;
+- bila ada tanggal, angka, atau keputusan yang dikoreksi atau diperluas dalam bagian ini, catat versi terakhirnya dan sebut bahwa itu koreksi;
+- rentang tanggal atau waktu ditulis lengkap (awal sampai akhir) bila disebut di bagian ini.
 Tulis sebagai daftar berbutir, paling banyak 25 butir, tanpa pembuka atau penutup."""
 
 
@@ -145,6 +149,81 @@ def buat_ringkasan(ai, rapat, segmen, template, istilah=None, kemajuan=None, bat
         if len(masalah2) < len(masalah):
             teks, perbaikan, masalah = teks2, perbaikan2, masalah2
     return HasilRingkasan(template.kode, teks, perbaikan, masalah, detik, ai.model)
+
+
+PERINTAH_KOREKSI = """Kamu menyunting ringkasan rapat berdasarkan koreksi dari pemilik rapat.
+
+KOREKSI DARI PEMILIK (ini benar dan harus dipakai):
+{instruksi}
+
+ATURAN
+1. Ubah HANYA bagian ringkasan yang berkaitan dengan koreksi itu. Salin semua bagian lain persis apa adanya, kata demi kata.
+2. Pertahankan format Markdown, judul bagian (baris yang diawali ##), urutan, dan rujukan waktu [mm:ss] yang sudah ada.
+3. Pakai KUTIPAN TRANSKRIP hanya untuk memeriksa konteks dan ejaan. Jangan menambah hal baru yang tidak diminta dan tidak ada di transkrip.
+4. Jangan memakai karakter em dash.
+5. Jawab dengan SELURUH ringkasan yang sudah diperbaiki, tanpa pembuka, penutup, atau penjelasan."""
+
+BATAS_KUTIPAN = 40  # kalimat transkrip yang dikirim sebagai konteks koreksi
+
+
+def kutipan_relevan(segmen, instruksi, maks=BATAS_KUTIPAN, konteks=1):
+    """Kalimat transkrip yang paling berkaitan dengan koreksi (kata atau angka yang sama), beserta tetangganya, berurutan waktu.
+
+    Koreksi biasanya menyebut kata kunci (tanggal, nama, angka); itu yang dicari. Bila tidak ada yang cocok, dikirim awal dan akhir
+    rapat, karena koreksi di dalam rapat paling sering muncul di dekat akhir.
+    """
+    kata = {k for k in re.findall(r"\w+", instruksi.lower()) if (len(k) > 3 and k not in KATA_UMUM) or k.isdigit()}
+    skor = []
+    for i, s in enumerate(segmen):
+        sama = len(kata & set(re.findall(r"\w+", s.teks.lower())))
+        if sama:
+            skor.append((sama, i))
+    if skor:
+        dipilih = set()
+        for _, i in sorted(skor, key=lambda x: (-x[0], x[1]))[: max(1, maks // (2 * konteks + 1))]:
+            dipilih.update(range(max(0, i - konteks), min(len(segmen), i + konteks + 1)))
+        indeks = sorted(dipilih)[:maks]
+    else:
+        setengah = maks // 2
+        indeks = sorted(set(range(min(setengah, len(segmen)))) | set(range(max(0, len(segmen) - setengah), len(segmen))))
+    return _transkrip([segmen[i] for i in indeks])
+
+
+def ringkas_perubahan(lama, baru):
+    """Perubahan per baris untuk ditampilkan sebelum disimpan: daftar {jenis: ubah|tambah|hapus, sebelum, sesudah}."""
+    a, b = lama.splitlines(), baru.splitlines()
+    jenis = {"replace": "ubah", "delete": "hapus", "insert": "tambah"}
+    return [{"jenis": jenis[tag], "sebelum": "\n".join(a[i1:i2]), "sesudah": "\n".join(b[j1:j2])}
+            for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes() if tag != "equal"]
+
+
+def _buang_pagar_kode(teks):
+    """AI kadang membungkus jawaban dalam pagar kode Markdown; pagar itu bukan bagian ringkasan."""
+    baris = teks.strip().splitlines()
+    if len(baris) >= 2 and baris[0].startswith("```") and baris[-1].strip() == "```":
+        baris = baris[1:-1]
+    return "\n".join(baris).strip()
+
+
+def koreksi_ringkasan(ai, lama, instruksi, segmen, template, istilah=None, batal=None, aliran=None):
+    """Perbaiki ringkasan sesuai koreksi pemilik. Mengembalikan (teks baru, masalah, perubahan, masalah baru).
+
+    `masalah baru` adalah masalah pemeriksa yang muncul GARA-GARA koreksi (tidak ada di ringkasan lama).
+    """
+    istilah = baca_glosarium() if istilah is None else istilah
+    waktu = {jam(s.mulai) for s in segmen}
+    isi = (f"RINGKASAN SAAT INI\n{lama}\n\nKUTIPAN TRANSKRIP YANG BERKAITAN\n{kutipan_relevan(segmen, instruksi)}"
+           f"\n\nKAMUS (GLOSARIUM)\n{teks_untuk_perintah(istilah)}")
+    tambahan = {}
+    if aliran is not None:
+        aliran(None)
+        tambahan["aliran"] = aliran
+    mentah = ai.tanya(PERINTAH_KOREKSI.format(instruksi=instruksi.strip()), isi, batal=batal, **tambahan)
+    teks, _ = betulkan_ejaan(_buang_pagar_kode(mentah), istilah)
+    bagian = template.bagian if template else ()
+    masalah = periksa(teks, waktu, istilah, bagian) if bagian else []
+    masalah_lama = periksa(lama, waktu, istilah, bagian) if bagian else []
+    return teks, masalah, ringkas_perubahan(lama, teks), [m for m in masalah if m not in masalah_lama]
 
 
 def _json(teks):
