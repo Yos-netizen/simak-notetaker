@@ -133,6 +133,19 @@
     { waktu: '00:20', detik: 20, judul: 'Materi Dana Sentosa', ringkas: 'Hendro menyiapkan materi, menunggu data keuangan.' },
     { waktu: '00:42', detik: 42, judul: 'Konsumsi acara', ringkas: 'Belum dipesan, dibahas di rapat berikutnya.' }
   ];
+  var teksUbah = {}, waktuUbah = {}, riwayatMock = {}, koreksiMock = null, urutRiwayat = 0;
+  function isiMock(id, kode) { return teksUbah[id + '|' + kode] || isiRingkasan(kode); }
+  function simpanRiwayat(id, kode, alasan) {
+    var k = id + '|' + kode;
+    (riwayatMock[k] = riwayatMock[k] || []).push({ id: ++urutRiwayat, isi: isiMock(id, kode), alasan: alasan, diganti: new Date().toISOString() });
+  }
+  function ringkasanMock(id, kode) {
+    var ada = (dibuat[id] && dibuat[id][kode]) || (id === 2 && sudahDiproses[2] && RINGKASAN[kode]);
+    if (!ada) return { ada: false };
+    var k = id + '|' + kode;
+    return { ada: true, isi: isiMock(id, kode), masalah: teksUbah[k] ? [] : (MASALAH[kode] || []), sumber: 'AI di laptop: qwen3.5:4b',
+      nama_berubah: nama['Pembicara 1'] !== 'Hendro', diubah: waktuUbah[k] || '', jumlah_riwayat: (riwayatMock[k] || []).length };
+  }
   function isiRingkasan(kode) {
     return RINGKASAN[kode] || ('## Ringkasan\nContoh ringkasan template ' + kode + '. [00:01]\n\n## Tindak Lanjut\n- Kirim data keuangan, PIC: Dania, tenggat: Jumat [00:34]');
   }
@@ -267,12 +280,12 @@
 
   window.apiPratinjau = {
     // ?pratinjau=sambutan: sambutan pertama kali; ?pratinjau=aimati: Ollama mati sampai tombol Jalankan Ollama ditekan
-    info_aplikasi: function () { return janji({ nama: 'Simak', versi: '0.10.1', pemilik: pemilik, sambutan: sambutan, tema: atur.tema, tampilan: atur }); },
+    info_aplikasi: function () { return janji({ nama: 'Simak', versi: '0.11.0', pemilik: pemilik, sambutan: sambutan, tema: atur.tema, tampilan: atur }); },
     selesaikan_sambutan: function (baru) {
       if (!String(baru || '').trim()) return janji({ ok: false, pesan: 'Nama belum diisi.' });
       pemilik = String(baru).trim();
       sambutan = false;
-      return janji({ ok: true, nama: 'Simak', versi: '0.10.1', pemilik: pemilik, sambutan: false });
+      return janji({ ok: true, nama: 'Simak', versi: '0.11.0', pemilik: pemilik, sambutan: false });
     },
     mulai_coba_mikrofon: function () { mulaiCoba = Date.now(); return janji(tanpaMik ? { ok: false, pesan: 'Mikrofon tidak bisa dibuka.' } : { ok: true }); },
     level_coba_mikrofon: function () {
@@ -316,8 +329,52 @@
     ambil_ringkasan: function (id, kode) {
       var ada = (dibuat[id] && dibuat[id][kode]) || (id === 2 && sudahDiproses[2] && RINGKASAN[kode]);
       if (!ada) return janji({ ada: false });
-      return janji({ ada: true, isi: isiRingkasan(kode), masalah: MASALAH[kode] || [], sumber: 'AI di laptop: qwen3.5:4b',
-        nama_berubah: nama['Pembicara 1'] !== 'Hendro' });
+      return janji(ringkasanMock(id, kode));
+    },
+    // Sunting dan koreksi ringkasan palsu: semua di memori
+    sunting_ringkasan: function (id, kode, isi) {
+      isi = String(isi || '').trim();
+      if (!isi) return janji({ ok: false, pesan: 'Ringkasan tidak boleh kosong. Untuk membuang suntingan, pakai Riwayat.' });
+      var lama = isiMock(id, kode);
+      if (isi === lama) return janji(Object.assign({ ok: true, berubah: false }, ringkasanMock(id, kode)));
+      simpanRiwayat(id, kode, 'sebelum disunting');
+      teksUbah[id + '|' + kode] = isi; waktuUbah[id + '|' + kode] = new Date().toISOString();
+      return janji(Object.assign({ ok: true, berubah: true }, ringkasanMock(id, kode)));
+    },
+    riwayat_ringkasan: function (id, kode) { return janji({ ok: true, riwayat: (riwayatMock[id + '|' + kode] || []).slice().reverse().map(function (v) {
+      return { id: v.id, alasan: v.alasan, diganti: v.diganti, awal: v.isi.replace(/\s+/g, ' ').slice(0, 140) }; }) }); },
+    kembalikan_ringkasan: function (id, kode, rid) {
+      var v = (riwayatMock[id + '|' + kode] || []).filter(function (x) { return x.id === rid; })[0];
+      if (!v) return janji({ ok: false, pesan: 'Versi itu tidak ditemukan.' });
+      simpanRiwayat(id, kode, 'sebelum dikembalikan ke versi lama');
+      teksUbah[id + '|' + kode] = v.isi; waktuUbah[id + '|' + kode] = new Date().toISOString();
+      return janji(Object.assign({ ok: true }, ringkasanMock(id, kode)));
+    },
+    mulai_koreksi_ringkasan: function (id, kode, instruksi) {
+      instruksi = String(instruksi || '').trim();
+      if (instruksi.length < 8) return janji({ ok: false, pesan: 'Tulis koreksinya dengan kalimat yang jelas, misalnya: Kegiatan berlangsung 29 November sampai 20 Desember.' });
+      koreksiMock = { mulai: Date.now(), id: id, kode: kode, instruksi: instruksi, usulan: null };
+      return janji({ ok: true });
+    },
+    status_koreksi_ringkasan: function () {
+      var k = koreksiMock;
+      if (!k) return janji({ aktif: false, rapat_id: null, kode: null, teks: '', galat: '', ada_usulan: false, perubahan: [], masalah_baru: [] });
+      if (!k.dibatalkan && Date.now() - k.mulai < 2500) return janji({ aktif: true, rapat_id: k.id, kode: k.kode, teks: '', galat: '', ada_usulan: false, perubahan: [], masalah_baru: [] });
+      if (k.dibatalkan) return janji({ aktif: false, rapat_id: k.id, kode: k.kode, teks: '', galat: 'Koreksi dibatalkan.', ada_usulan: false, perubahan: [], masalah_baru: [] });
+      var lama = isiMock(k.id, k.kode), baru = lama.replace(/Tindak Lanjut/, 'Tindak Lanjut').replace(/\[(\d\d:\d\d)\]/, '[$1] (diperbaiki sesuai koreksi)');
+      k.usulan = baru;
+      return janji({ aktif: false, rapat_id: k.id, kode: k.kode, teks: '', galat: '', ada_usulan: true,
+        perubahan: [{ jenis: 'ubah', sebelum: lama.split('\n').filter(function (b) { return /\[\d\d:\d\d\]/.test(b); })[0] || lama.split('\n')[0],
+          sesudah: baru.split('\n').filter(function (b) { return /diperbaiki/.test(b); })[0] || baru.split('\n')[0] }],
+        masalah_baru: [] });
+    },
+    batalkan_koreksi_ringkasan: function () { if (koreksiMock) { if (koreksiMock.usulan) koreksiMock = null; else koreksiMock.dibatalkan = true; } return janji(true); },
+    terapkan_koreksi_ringkasan: function (id, kode, instruksi) {
+      if (!koreksiMock || !koreksiMock.usulan) return janji({ ok: false, pesan: 'Tidak ada usulan koreksi untuk ringkasan ini.' });
+      simpanRiwayat(id, kode, 'sebelum koreksi AI: ' + instruksi);
+      teksUbah[id + '|' + kode] = koreksiMock.usulan; waktuUbah[id + '|' + kode] = new Date().toISOString();
+      koreksiMock = null;
+      return janji(Object.assign({ ok: true }, ringkasanMock(id, kode)));
     },
     proses_rapat: function (id) { mulaiProses[id] = Date.now(); return janji(keadaanProses(id)); },
     buat_ringkasan: function (id, kode) { menulis[id] = { mulai: Date.now(), kode: kode }; return janji(keadaanProses(id)); },

@@ -397,32 +397,96 @@ class Penyimpanan:
 
     # Ringkasan (satu per template per rapat)
 
-    def simpan_ringkasan(self, rapat_id, template, isi, model, masalah=(), peserta=None):
+    def simpan_ringkasan(self, rapat_id, template, isi, model, masalah=(), peserta=None, alasan_lama="sebelum dibuat ulang"):
         """`model` adalah nama AI lokal, atau 'tempel' bila hasil ditempel dari AI lain.
 
         `peserta` adalah nama pembicara saat ringkasan dibuat; bila nama diganti sesudahnya,
         tampilan bisa memberi tahu bahwa ringkasan memakai nama lama. Bawaan: nama saat ini.
+        Ringkasan lama yang tergantikan disimpan ke riwayat (termasuk hasil suntingan pemakai), supaya tidak hilang
+        saat ringkasan dibuat ulang. Ringkasan baru dari AI dianggap asli lagi (`diubah` dikosongkan).
         """
         if peserta is None:
             peserta = list(dict.fromkeys(s.pembicara for s in self.segmen_bernama(rapat_id)))
         with self.db:
+            self._simpan_riwayat(rapat_id, template, alasan_lama, isi_baru=isi)
             self.db.execute(
-                "INSERT INTO ringkasan (rapat_id, template, isi, model, masalah, dibuat, peserta) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?) "
+                "INSERT INTO ringkasan (rapat_id, template, isi, model, masalah, dibuat, peserta, diubah) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, '') "
                 "ON CONFLICT (rapat_id, template) DO UPDATE SET isi = excluded.isi, model = excluded.model, "
-                "masalah = excluded.masalah, dibuat = excluded.dibuat, peserta = excluded.peserta",
+                "masalah = excluded.masalah, dibuat = excluded.dibuat, peserta = excluded.peserta, diubah = ''",
                 (rapat_id, template, isi, model, json.dumps(list(masalah), ensure_ascii=False),
                  datetime.now().isoformat(timespec="seconds"), json.dumps(list(peserta), ensure_ascii=False)),
             )
 
     def ambil_ringkasan(self, rapat_id, template):
         baris = self.db.execute(
-            "SELECT isi, model, masalah, peserta FROM ringkasan WHERE rapat_id = ? AND template = ?",
+            "SELECT isi, model, masalah, peserta, diubah FROM ringkasan WHERE rapat_id = ? AND template = ?",
             (rapat_id, template),
         ).fetchone()
         if not baris:
             return None
-        return {"isi": baris[0], "model": baris[1], "masalah": json.loads(baris[2]), "peserta": json.loads(baris[3])}
+        return {"isi": baris[0], "model": baris[1], "masalah": json.loads(baris[2]), "peserta": json.loads(baris[3]),
+                "diubah": baris[4]}
+
+    # Riwayat ringkasan: versi sebelum disunting, dikoreksi, atau dibuat ulang
+
+    BATAS_RIWAYAT = 10  # versi lama yang disimpan per ringkasan
+
+    def _simpan_riwayat(self, rapat_id, template, alasan, isi_baru=None):
+        """Simpan ringkasan yang sekarang ke riwayat. Dilewati bila belum ada atau isinya sama dengan `isi_baru`."""
+        lama = self.db.execute(
+            "SELECT isi, model, dibuat FROM ringkasan WHERE rapat_id = ? AND template = ?", (rapat_id, template)).fetchone()
+        if lama is None or (isi_baru is not None and lama[0] == isi_baru):
+            return False
+        self.db.execute(
+            "INSERT INTO ringkasan_riwayat (rapat_id, template, isi, model, dibuat, diganti, alasan) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (rapat_id, template, lama[0], lama[1], lama[2], datetime.now().isoformat(timespec="seconds"), alasan))
+        self.db.execute(
+            "DELETE FROM ringkasan_riwayat WHERE rapat_id = ? AND template = ? AND id NOT IN "
+            "(SELECT id FROM ringkasan_riwayat WHERE rapat_id = ? AND template = ? ORDER BY id DESC LIMIT ?)",
+            (rapat_id, template, rapat_id, template, self.BATAS_RIWAYAT))
+        return True
+
+    def ubah_ringkasan(self, rapat_id, template, isi, alasan, masalah=None):
+        """Ganti teks ringkasan yang sudah ada (sunting atau koreksi). Versi lamanya masuk riwayat.
+
+        Mengembalikan False bila ringkasannya tidak ada atau isinya tidak berubah. Pembuat aslinya (`model`) tidak berubah;
+        `diubah` mencatat waktu perubahan. `masalah`: hasil pemeriksa untuk teks baru, bila sudah dihitung.
+        """
+        with self.db:
+            lama = self.db.execute(
+                "SELECT isi FROM ringkasan WHERE rapat_id = ? AND template = ?", (rapat_id, template)).fetchone()
+            if lama is None or lama[0] == isi:
+                return False
+            self._simpan_riwayat(rapat_id, template, alasan)
+            sekarang = datetime.now().isoformat(timespec="seconds")
+            if masalah is None:
+                self.db.execute("UPDATE ringkasan SET isi = ?, diubah = ? WHERE rapat_id = ? AND template = ?",
+                                (isi, sekarang, rapat_id, template))
+            else:
+                self.db.execute("UPDATE ringkasan SET isi = ?, diubah = ?, masalah = ? WHERE rapat_id = ? AND template = ?",
+                                (isi, sekarang, json.dumps(list(masalah), ensure_ascii=False), rapat_id, template))
+        return True
+
+    def daftar_riwayat_ringkasan(self, rapat_id, template):
+        """Versi lama ringkasan, terbaru dulu: id, alasan, kapan diganti, dan awal isinya."""
+        return [{"id": b[0], "alasan": b[1], "diganti": b[2], "awal": " ".join(b[3].split())[:140]}
+                for b in self.db.execute(
+                    "SELECT id, alasan, diganti, isi FROM ringkasan_riwayat WHERE rapat_id = ? AND template = ? ORDER BY id DESC",
+                    (rapat_id, template))]
+
+    def ambil_riwayat_ringkasan(self, rapat_id, template, riwayat_id):
+        b = self.db.execute(
+            "SELECT id, isi, model, alasan, diganti FROM ringkasan_riwayat WHERE id = ? AND rapat_id = ? AND template = ?",
+            (riwayat_id, rapat_id, template)).fetchone()
+        return None if b is None else {"id": b[0], "isi": b[1], "model": b[2], "alasan": b[3], "diganti": b[4]}
+
+    def pulihkan_ringkasan(self, rapat_id, template, riwayat_id, masalah=None):
+        """Kembalikan ringkasan ke versi riwayat. Versi yang sedang dipakai masuk riwayat, jadi pemulihan pun bisa dibatalkan."""
+        versi = self.ambil_riwayat_ringkasan(rapat_id, template, riwayat_id)
+        if versi is None:
+            return False
+        return self.ubah_ringkasan(rapat_id, template, versi["isi"], "sebelum dikembalikan ke versi lama", masalah=masalah)
 
     def daftar_ringkasan(self, rapat_id):
         """Kode template yang sudah punya ringkasan untuk rapat ini, terbaru dulu."""

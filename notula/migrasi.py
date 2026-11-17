@@ -13,7 +13,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-VERSI_TERBARU = 5
+VERSI_TERBARU = 6
 
 # Template lama yang sudah digabung (sama dengan template.ALIAS)
 ALIAS_TEMPLATE = {"notulen-lai": "notulen", "notulen-formal": "notulen"}
@@ -144,6 +144,23 @@ def versi(db):
     return db.execute("PRAGMA user_version").fetchone()[0]
 
 
+SKEMA_V6 = [
+    # Versi lama ringkasan yang tersimpan sebelum disunting, dikoreksi, atau dibuat ulang, supaya bisa dikembalikan
+    """CREATE TABLE ringkasan_riwayat (
+        id INTEGER PRIMARY KEY,
+        rapat_id INTEGER NOT NULL REFERENCES rapat(id) ON DELETE CASCADE,
+        template TEXT NOT NULL,
+        isi TEXT NOT NULL,
+        model TEXT NOT NULL,
+        dibuat TEXT NOT NULL,
+        diganti TEXT NOT NULL,
+        alasan TEXT NOT NULL
+    )""",
+    "CREATE INDEX ringkasan_riwayat_per_rapat ON ringkasan_riwayat(rapat_id, template)",
+    # Kapan terakhir disunting atau dikoreksi pemakai; kosong bila ringkasan masih asli buatan AI
+    "ALTER TABLE ringkasan ADD COLUMN diubah TEXT NOT NULL DEFAULT ''",
+]
+
 def _ke_versi_1(db):
     for perintah in SKEMA_V1:
         db.execute(perintah)
@@ -183,8 +200,13 @@ def _ke_versi_5(db):
         db.execute(perintah)
 
 
+def _ke_versi_6(db):
+    for perintah in SKEMA_V6:
+        db.execute(perintah)
+
+
 # LANGKAH[n] memindahkan database dari versi n-1 ke versi n
-LANGKAH = {1: _ke_versi_1, 2: _ke_versi_2, 3: _ke_versi_3, 4: _ke_versi_4, 5: _ke_versi_5}
+LANGKAH = {1: _ke_versi_1, 2: _ke_versi_2, 3: _ke_versi_3, 4: _ke_versi_4, 5: _ke_versi_5, 6: _ke_versi_6}
 
 
 def ada_rapat(db):

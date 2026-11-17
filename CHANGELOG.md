@@ -2,6 +2,27 @@
 
 Setiap versi ditulis dengan bahasa sehari-hari dulu, lalu rincian teknis di bagian "Teknis".
 
+## 0.11.0 (17-11-2026)
+
+### Yang baru, dengan bahasa awam
+
+- **Ringkasan bisa dikoreksi.** Bila ringkasan keliru, misalnya kegiatan 29 November sampai 20 Desember tetapi yang tercatat hanya 6 Desember, Anda tidak perlu membuatnya ulang dari awal. Ada dua cara:
+  - **Sunting:** ubah teks ringkasan sendiri, langsung di layar.
+  - **Koreksi dengan AI:** tulis apa yang salah dengan bahasa biasa. AI hanya memperbaiki bagian yang berkaitan, lalu Simak menampilkan perbandingan Sebelum dan Sesudah. Ringkasan baru disimpan hanya bila Anda menekan Terapkan.
+- **Riwayat ringkasan.** Setiap kali ringkasan disunting, dikoreksi, atau dibuat ulang, versi sebelumnya disimpan (sampai 10 versi) dan bisa dikembalikan lewat tombol Riwayat. Suntingan Anda tidak hilang walau ringkasan dibuat ulang.
+- **Rapat Rahasia tetap aman.** Koreksi dengan AI pada rapat Rahasia hanya memakai AI di laptop, tidak pernah AI awan.
+- **Ringkasan lebih setia pada koreksi di tengah rapat.** Bila di tengah atau akhir rapat ada yang diralat (tanggal, angka, nama, keputusan), ringkasan sekarang memakai versi terakhir. Tanggal yang berupa rentang ditulis lengkap dari awal sampai akhir.
+
+### Teknis
+
+- Migrasi database v6: tabel `ringkasan_riwayat` (versi lama per rapat dan template, dibatasi 10, ikut terhapus bersama rapat) dan kolom `ringkasan.diubah`.
+- `Penyimpanan`: `ubah_ringkasan`, `daftar_riwayat_ringkasan`, `ambil_riwayat_ringkasan`, `pulihkan_ringkasan`; `simpan_ringkasan` menyimpan versi lama ke riwayat dan mengosongkan `diubah`.
+- `ringkasan.koreksi_ringkasan` mengirim ke AI hanya ringkasan saat ini ditambah kutipan transkrip yang relevan (`kutipan_relevan`, maksimal 40 kalimat), dan menghitung perubahan per baris (`ringkas_perubahan`). Hasil yang terlalu pendek (di bawah 50 persen panjang lama) atau tanpa perubahan ditolak.
+- `Jembatan`: `sunting_ringkasan`, `riwayat_ringkasan`, `kembalikan_ringkasan`, `mulai_koreksi_ringkasan`, `status_koreksi_ringkasan`, `batalkan_koreksi_ringkasan`, `terapkan_koreksi_ringkasan`. Usulan koreksi dipegang di Python; yang disimpan saat Terapkan adalah usulan itu, bukan teks kiriman tampilan. Pemeriksa otomatis dijalankan lagi pada teks baru.
+- `ATURAN_UMUM` (semua template) dan catatan per bagian (rapat panjang) mendapat aturan versi terakhir dan rentang tanggal lengkap.
+- Tampilan: kotak koreksi (`#blokKoreksi`) digambar sendiri tanpa memanggil `gambarUtama()`, jadi isian lain tidak terhapus.
+- Tes baru: `tests/test_koreksi_ringkasan.py` (24 tes).
+
 ## 0.10.1 (17-11-2026)
 
 ### Yang diperbaiki, dengan bahasa awam

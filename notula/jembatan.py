@@ -30,12 +30,15 @@ from notula.layanan import (LAYANAN, POLA_MODEL_AWAN, alamat_layanan, alamat_lai
 from notula.glosarium import tambah_istilah
 from notula.notulen import susun_paket
 from notula.perekam import NAMA_MIKROFON, NAMA_SISTEM, berkas_audio, file_audio, perbaiki_opus, perbaiki_wav
+from notula.pemakaian import bungkus
+from notula.periksa import periksa
+from notula.ringkasan import koreksi_ringkasan
 from notula.penyimpanan import STATUS_DIREKAM, STATUS_DITRANSKRIP, STATUS_MEREKAM, Penyimpanan, ke_recycle_bin
 from notula.template import ALIAS, ambil_template, daftar_template
 from notula.transkripsi import jam, jumlah_thread, teks_berlabel
 
 NAMA_APLIKASI = "Simak"
-VERSI = "0.10.1"
+VERSI = "0.11.0"
 BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
 # Token pembicara-1 sampai pembicara-8 di Design System Simak (terbaca di atas kartu dan stabilo);
 # diulang bila pembicara lebih dari delapan
@@ -200,6 +203,9 @@ class Jembatan:
         self._pengunduh = unduh.Pengunduh(saat_selesai=self._lanjutkan_tertahan)
         self._pengunduh_mesin = unduh.Pengunduh(daftar=unduh.daftar_berkas_openvino)  # model mesin cepat, terpisah dari model bawaan
         self._perangkat_mesin = None
+        self._koreksi = {"aktif": False, "rapat_id": None, "kode": "", "usulan": None, "perubahan": [], "masalah_baru": [],
+                         "galat": "", "teks": ""}
+        self._batal_koreksi = threading.Event()
         self._uji_mesin = {"aktif": False, "tahap": "", "hasil": None, "durasi": 0.0, "galat": ""}
         self._pencoba = pencoba_mikrofon
         self._buang = buang_berkas or ke_recycle_bin  # tes memakai pengganti supaya Recycle Bin tidak terisi
@@ -705,9 +711,146 @@ class Jembatan:
                 "sumber": nama_sumber(tersimpan["model"]),
                 # Nama pembicara diganti sesudah ringkasan dibuat: ringkasan masih memakai nama lama
                 "nama_berubah": bool(tersimpan["peserta"]) and sekarang != tersimpan["peserta"],
+                "diubah": tersimpan["diubah"], "jumlah_riwayat": len(simpan.daftar_riwayat_ringkasan(rapat_id, kode)),
             }
         finally:
             simpan.tutup()
+
+    # Sunting dan koreksi ringkasan. Versi lama selalu masuk riwayat, jadi tidak ada yang hilang.
+
+    BATAS_HURUF_RINGKASAN = 60000
+
+    def _masalah_ringkasan(self, simpan, rapat_id, kode, teks):
+        """Hasil pemeriksa otomatis untuk teks ringkasan (struktur, rujukan waktu, ejaan kamus)."""
+        template = ambil_template(kode)
+        segmen = simpan.segmen_bernama(rapat_id)
+        waktu = {jam(s.mulai) for s in segmen}
+        try:
+            istilah = glosarium.baca_glosarium()
+        except FileNotFoundError:
+            istilah = []
+        return periksa(teks, waktu, istilah, template.bagian) if template else []
+
+    def sunting_ringkasan(self, rapat_id, kode, isi):
+        """Simpan ringkasan yang diubah pemakai. Pemeriksa dijalankan lagi pada teks baru."""
+        isi = (isi or "").replace("\r\n", "\n").strip()
+        if not isi:
+            return {"ok": False, "pesan": "Ringkasan tidak boleh kosong. Untuk membuang suntingan, pakai Riwayat."}
+        if len(isi) > self.BATAS_HURUF_RINGKASAN:
+            return {"ok": False, "pesan": "Ringkasan terlalu panjang."}
+        simpan = self._buka()
+        try:
+            if simpan.ambil_ringkasan(rapat_id, kode) is None:
+                return {"ok": False, "pesan": "Ringkasan ini belum dibuat."}
+            masalah = self._masalah_ringkasan(simpan, rapat_id, kode, isi)
+            berubah = simpan.ubah_ringkasan(rapat_id, kode, isi, "sebelum disunting", masalah=masalah)
+        finally:
+            simpan.tutup()
+        return dict(self.ambil_ringkasan(rapat_id, kode), ok=True, berubah=berubah)
+
+    def riwayat_ringkasan(self, rapat_id, kode):
+        simpan = self._buka()
+        try:
+            return {"ok": True, "riwayat": simpan.daftar_riwayat_ringkasan(rapat_id, kode)}
+        finally:
+            simpan.tutup()
+
+    def kembalikan_ringkasan(self, rapat_id, kode, riwayat_id):
+        """Kembalikan ke versi riwayat. Versi yang sedang dipakai ikut masuk riwayat."""
+        simpan = self._buka()
+        try:
+            versi = simpan.ambil_riwayat_ringkasan(rapat_id, kode, riwayat_id)
+            if versi is None:
+                return {"ok": False, "pesan": "Versi itu tidak ditemukan."}
+            masalah = self._masalah_ringkasan(simpan, rapat_id, kode, versi["isi"])
+            simpan.pulihkan_ringkasan(rapat_id, kode, riwayat_id, masalah=masalah)
+        finally:
+            simpan.tutup()
+        return dict(self.ambil_ringkasan(rapat_id, kode), ok=True)
+
+    def mulai_koreksi_ringkasan(self, rapat_id, kode, instruksi):
+        """Minta AI memperbaiki ringkasan sesuai koreksi pemilik. Hasilnya hanya usulan: baru disimpan lewat terapkan_koreksi."""
+        instruksi = " ".join((instruksi or "").split())
+        if len(instruksi) < 8:
+            return {"ok": False, "pesan": "Tulis koreksinya dengan kalimat yang jelas, misalnya: Kegiatan berlangsung 29 November sampai 20 Desember."}
+        if len(instruksi) > 600:
+            return {"ok": False, "pesan": "Koreksi terlalu panjang. Tulis satu atau dua kalimat per koreksi."}
+        if self._koreksi["aktif"]:
+            return {"ok": False, "pesan": "Koreksi lain sedang dikerjakan."}
+        simpan = self._buka()
+        try:
+            if simpan.ambil_ringkasan(rapat_id, kode) is None:
+                return {"ok": False, "pesan": "Ringkasan ini belum dibuat."}
+        finally:
+            simpan.tutup()
+        self._batal_koreksi.clear()
+        self._koreksi = {"aktif": True, "rapat_id": rapat_id, "kode": kode, "usulan": None, "perubahan": [], "masalah_baru": [],
+                         "galat": "", "teks": ""}
+        threading.Thread(target=self._kerjakan_koreksi, args=(rapat_id, kode, instruksi), daemon=True).start()
+        return {"ok": True}
+
+    def _kerjakan_koreksi(self, rapat_id, kode, instruksi):
+        def selesai(**nilai):
+            self._koreksi = dict(self._koreksi, aktif=False, **nilai)
+
+        def aliran(potongan):
+            self._koreksi["teks"] = "" if potongan is None else self._koreksi["teks"] + potongan
+
+        simpan = self._buka()
+        try:
+            lama = simpan.ambil_ringkasan(rapat_id, kode)["isi"]
+            segmen = simpan.segmen_bernama(rapat_id)
+            rapat = simpan.ambil_rapat(rapat_id)
+            fabrik = getattr(self._antrean, "buat_ai", None) or self._buat_ai  # AI yang sama dengan ringkasan (lokal atau awan)
+            ai = bungkus(fabrik())
+            try:
+                if rapat.rahasia and hasattr(ai, "hanya_lokal"):
+                    ai.hanya_lokal()  # rapat Rahasia tidak pernah ke awan, juga untuk koreksi
+                ai.periksa_siap()
+                teks, masalah, perubahan, masalah_baru = koreksi_ringkasan(
+                    ai, lama, instruksi, segmen, ambil_template(kode), batal=self._batal_koreksi.is_set, aliran=aliran)
+            finally:
+                simpan.catat_pemakaian(rapat_id, ai.kosongkan())
+            if len(teks) < len(lama) * 0.5:
+                return selesai(galat="Hasil koreksi tidak lengkap (terlalu pendek), jadi tidak dipakai. Coba tulis koreksinya lebih spesifik, atau sunting manual.")
+            if not perubahan:
+                return selesai(galat="AI tidak menemukan bagian yang perlu diubah. Coba sebut bagian yang salah dengan lebih jelas, atau sunting manual.")
+            selesai(usulan=teks, perubahan=perubahan, masalah_baru=masalah_baru, teks="")
+        except Exception as e:
+            pesan = str(e) if isinstance(e, ai_lokal.AITidakTersedia) else f"Koreksi gagal ({type(e).__name__}). Coba lagi, atau sunting manual."
+            if self._batal_koreksi.is_set():
+                pesan = "Koreksi dibatalkan."
+            selesai(galat=pesan, teks="")
+        finally:
+            simpan.tutup()
+
+    def status_koreksi_ringkasan(self):
+        """Keadaan koreksi untuk tampilan: sedang berjalan, teks yang sedang ditulis AI, atau usulan beserta daftar perubahannya."""
+        k = self._koreksi
+        return {"aktif": k["aktif"], "rapat_id": k["rapat_id"], "kode": k["kode"], "teks": k["teks"], "galat": k["galat"],
+                "ada_usulan": k["usulan"] is not None, "perubahan": k["perubahan"], "masalah_baru": k["masalah_baru"]}
+
+    def batalkan_koreksi_ringkasan(self):
+        """Batalkan koreksi yang sedang berjalan, atau buang usulan yang belum diterapkan."""
+        self._batal_koreksi.set()
+        if not self._koreksi["aktif"]:
+            self._koreksi = dict(self._koreksi, usulan=None, perubahan=[], masalah_baru=[], galat="", teks="")
+        return True
+
+    def terapkan_koreksi_ringkasan(self, rapat_id, kode, instruksi=""):
+        """Simpan usulan koreksi yang sudah diperiksa pemakai. Teks yang disimpan adalah usulan di Python, bukan kiriman tampilan."""
+        k = self._koreksi
+        if k["aktif"] or k["usulan"] is None or k["rapat_id"] != rapat_id or k["kode"] != kode:
+            return {"ok": False, "pesan": "Tidak ada usulan koreksi untuk ringkasan ini."}
+        alasan = "sebelum koreksi AI" + (f": {' '.join(str(instruksi).split())[:120]}" if instruksi else "")
+        simpan = self._buka()
+        try:
+            masalah = self._masalah_ringkasan(simpan, rapat_id, kode, k["usulan"])
+            simpan.ubah_ringkasan(rapat_id, kode, k["usulan"], alasan, masalah=masalah)
+        finally:
+            simpan.tutup()
+        self._koreksi = dict(k, usulan=None, perubahan=[], masalah_baru=[])
+        return dict(self.ambil_ringkasan(rapat_id, kode), ok=True)
 
     def atur_nama(self, rapat_id, label, nama):
         simpan = self._buka()

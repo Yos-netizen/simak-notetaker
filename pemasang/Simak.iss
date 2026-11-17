@@ -1,7 +1,7 @@
 ; Pemasang Simak. Dibangun lewat pemasang\bangun.ps1. Tanpa tanda tangan digital, jadi Windows menampilkan SmartScreen.
 ; Dipasang per pengguna (tanpa administrator). Data rapat ada di %LOCALAPPDATA%\Simak dan TIDAK dihapus oleh uninstaller.
 
-#define Versi "0.10.1"
+#define Versi "0.11.0"
 
 ; Komponen "mesin cepat" hanya ada bila OpenVINO ikut dibungkus (edisi ringkas tanpa OpenVINO tidak menampilkan pilihannya).
 #if DirExists(SourcePath + "hasil\Simak\_internal\openvino")
