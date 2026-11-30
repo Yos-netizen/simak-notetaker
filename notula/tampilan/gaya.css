@@ -129,9 +129,9 @@ h1 { font-family: var(--font-judul); font-weight: 600; }
 .sidebar.sempit { flex-basis: 72px; width: 72px; padding: 20px 12px; align-items: center; gap: 14px; }
 .sidebar.melayang { box-shadow: var(--bayang-panel); z-index: 2; }
 .merek { display: flex; align-items: center; gap: 10px; padding: 0 4px; }
-/* Tanda Simak: kurung siku mengapit gelombang suara (simak-tanda.svg) */
+/* Tanda Simak: huruf S tulisan tangan di kotak teal (simak-tanda.svg) */
 .logo { width: 36px; height: 36px; padding: 0; border: 0; background: transparent; display: flex; align-items: center; justify-content: center; flex: 0 0 auto; }
-.logo svg { width: 100%; height: 100%; display: block; }
+.logo svg, .logo img { width: 100%; height: 100%; display: block; }
 .merek-teks { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; }
 .merek-teks b { font-size: 18px; letter-spacing: -.2px; }
 .merek-teks span { font-size: 12px; color: var(--redup); }

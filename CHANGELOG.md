@@ -11,6 +11,7 @@ Setiap versi ditulis dengan bahasa sehari-hari dulu, lalu rincian teknis di bagi
 - **Judul halaman tidak lagi berupa sapaan.** Beranda menampilkan "Rapat", dan beranda kosong menampilkan "Belum ada rapat".
 - **Perbaikan kalimat:** tanda titik dua yang nyasar di kotak penjelasan tipe, kalimat yang tersambung tanpa titik di Pengaturan, dan titik ganda pada catatan "Gemini gagal (...)." tidak muncul lagi.
 - Saran di halaman Perangkat ditandai titik kecil, bukan awalan "Saran:" atau "Info:".
+- **Logo baru:** huruf S tulisan tangan putih di kotak teal. Berlaku untuk ikon aplikasi (`.exe`, pemasang, pintasan), ikon tab, dan logo di sisi samping. Ikon lama yang masih tampil di taskbar atau pintasan bisa tertahan beberapa saat oleh cache Windows; memulai ulang Explorer atau memasang ulang membereskannya.
 
 ### Teknis
 
@@ -20,6 +21,8 @@ Setiap versi ditulis dengan bahasa sehari-hari dulu, lalu rincian teknis di bagi
 - Tema gelap: `--kertas` #060607, `--kartu` #0E0E10, `--isian` #141416. Kontras dihitung: semua pasangan teks lolos 4,5 banding 1 dan batas komponen lolos 3 banding 1.
 - `AIGabungan._jatuh` membuang titik akhir alasan sebelum dibungkus tanda kurung (tes baru di `tests/test_penyedia.py`).
 - Tes baru `tests/test_tampilan_huruf.py`: berkas huruf yang dirujuk CSS harus ada dan berlisensi, dan sudut harus memakai token.
+- Logo: `simak-tanda.svg` jadi satu sumber. `pemasang/buat_ikon.py` kini menggambar SVG itu (kotak, lingkaran, dan path M/L/Q/Z) dengan numpy lalu menyusun `simak.ico` berukuran 16, 20, 24, 32, 40, 48, 64, 128, 256 (sebelumnya 16, 24, 32, 48, 64, 128, 256). Hasilnya diuji terhadap render Chromium (selisih rata-rata kurang dari 2,5 dari 255). Logo di aplikasi memuat `simak-tanda.svg` lewat `<img>`, tidak lagi gambar tertanam. `simak-tanda-garis.svg` kini versi satu warna tanpa kotak.
+- `uji/pasang_pintasan.py` tidak lagi menggambar ikon sendiri dan tidak menimpa `simak.ico`.
 - Token ini perlu dicerminkan di Design System Simak.
 
 ## 0.11.0 (17-11-2026)

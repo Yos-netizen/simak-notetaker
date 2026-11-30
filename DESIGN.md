@@ -13,7 +13,8 @@ Dial: ENERGY 1 / RHYTHM 1 / MOTION 1. Alasannya: dipakai harian untuk membaca ri
 - Kabur ringan (blur) hanya di dua lapisan yang melayang: latar kotak dialog (4 px) dan menu (14 px, latar setengah tembus). Mati otomatis bila Windows mematikan efek transparansi.
 - Mode terang dan gelap dua-duanya lengkap (gelap: hitam dalam #060607, kartu #0E0E10, aksen #FF8A3D), dengan pilihan "Ikuti Windows".
 - Aksen oranye dipakai hemat: tombol utama, pilihan yang sedang aktif, rujukan waktu, dan sorotan. Catatan biasa (informasi, saran) memakai permukaan netral dengan garis tipis. Latar peach hanya untuk yang butuh tindakan segera (`.peringatan.penting`).
-- Tanda Simak: kotak hitam, kurung putih, gelombang suara oranye. Motif khas: sorotan oranye lembut (`--stabilo`) pada kata dan kalimat yang dirujuk.
+- Tanda Simak: huruf S tulisan tangan putih di kotak teal (#0F4C5C), tanpa cincin atau hiasan lain supaya terbaca sampai 16 px. Bentuk S berasal dari huruf Permanent Marker (Apache-2.0) yang digambar menjadi path; tidak ada berkas font yang dibundel. Sumbernya `notula/tampilan/simak-tanda.svg`; `simak.ico`, ikon tab, dan logo di aplikasi semuanya diturunkan darinya (`pemasang/buat_ikon.py`). Merah tidak dipakai di logo karena berarti merekam.
+- Motif khas: sorotan lembut (`--stabilo`) pada kata dan kalimat yang dirujuk.
 
 ## Huruf
 

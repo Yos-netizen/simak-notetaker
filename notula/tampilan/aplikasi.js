@@ -67,10 +67,8 @@
   }
 
   var ikon = {
-    // Tanda Simak (sama dengan simak-tanda.svg): kurung siku mengapit gelombang suara
-    logo: '<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--tinta)"/>' +
-      '<path d="M10 9H8v14h2M22 9h2v14h-2" fill="none" stroke="var(--kertas)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>' +
-      '<path d="M12.5 14v4M16 11v10M19.5 13v6" fill="none" stroke="var(--nila)" stroke-width="2.4" stroke-linecap="round"/></svg>',
+    // Tanda Simak: huruf S tulisan tangan di kotak teal, dimuat dari simak-tanda.svg (satu sumber untuk aplikasi, tab, dan ikon exe)
+    logo: '<img src="simak-tanda.svg" alt="" aria-hidden="true">',
     panel: function (d) { return '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/><path d="' + d + '"/></svg>'; },
     cari: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
     putar: '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>',
