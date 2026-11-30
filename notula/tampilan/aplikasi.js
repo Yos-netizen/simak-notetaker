@@ -407,7 +407,7 @@
             mik.map(function (m) { return '<option value="' + m.indeks + '">' + aman(m.nama) + '</option>'; }).join('') + '</select>' +
             '<div class="bilah-meter"><div id="meterCoba" class="isi-meter hijau"></div></div>' +
             '<span id="statusCoba" class="keterangan" role="status">Menunggu suara...</span>'
-          : '<div class="peringatan">' + aman(s.pesan || 'Mikrofon tidak ditemukan.') +
+          : '<div class="peringatan penting">' + aman(s.pesan || 'Mikrofon tidak ditemukan.') +
             ' Periksa tombol mute di keyboard, sambungan headset, atau izin mikrofon di Windows. Anda tetap bisa lanjut dan mencobanya lagi nanti.</div>') +
         '<div class="aksi-modal"><button type="button" class="tombol-garis" data-aksi="sambutanKembali">Kembali</button>' +
         '<button type="button" class="tombol-utama" data-aksi="sambutanSelesai">Mulai memakai Simak</button></div>';
@@ -636,14 +636,14 @@
       isi = gambarPenyimpanan(a);
     }
     return '<div class="tengah muncul"><div class="lebar-sedang halaman-atur">' +
-      '<h1 style="font-size:24px;letter-spacing:-.3px">' + judul + '</h1>' +
+      '<h1 class="judul-halaman">' + judul + '</h1>' +
       '<section class="kartu-atur">' + isi + '</section></div></div>';
   }
 
   function keteranganTipe(daftar, kode) {
     var t = daftar.filter(function (x) { return x.kode === kode; })[0];
     if (!t || !t.deskripsi) return '';
-    return '<span class="keterangan">' + aman(t.deskripsi) + (t.cocok_untuk && t.cocok_untuk.length ? ' Biasanya untuk: ' + t.cocok_untuk.map(aman).join('; ') + '.' : '') + '</span>';
+    return '<span class="keterangan">' + aman(t.deskripsi) + (t.cocok_untuk && t.cocok_untuk.length ? '. Biasanya untuk: ' + t.cocok_untuk.map(aman).join('; ') + '.' : '.') + '</span>';
   }
 
   function teksMB(x) {
@@ -657,7 +657,7 @@
     var calon = keadaan.calonAudio;
     var labelHapus = !calon ? 'Memeriksa…' : !calon.jumlah ? 'Tidak ada'
       : keadaan.yakinAudio ? 'Yakin? Klik lagi' : 'Hapus audio ' + calon.jumlah + ' rapat (' + teksMB(calon.mb) + ')';
-    return '<p' + (d.kurang ? ' class="peringatan"' : '') + '>Sisa disk ' + String(d.gb).replace('.', ',') + ' GB, cukup untuk sekitar ' +
+    return '<p' + (d.kurang ? ' class="peringatan penting"' : '') + '>Sisa disk ' + String(d.gb).replace('.', ',') + ' GB, cukup untuk sekitar ' +
       d.jam_rekam + ' jam rekaman.</p>' +
       '<p class="keterangan">Rekaman tersimpan di <code>' + aman(a.folder_rekaman) + '</code></p>' +
       '<div class="baris-kelola"><div><b>Rekaman audio</b><span class="keterangan">' + p.audio.length + ' rapat, ' + teksMB(p.audio_mb) + '</span></div></div>' +
@@ -755,7 +755,7 @@
   }, 1000);
 
   // Perangkat: spesifikasi laptop, saran, dan pemakaian AI. Hanya membaca; saran baru diterapkan bila pemakai menekan tombolnya.
-  var TINGKAT_SARAN = { peringatan: 'Perlu perhatian', saran: 'Saran', info: 'Info' };
+  var TINGKAT_SARAN = { peringatan: 'Perlu perhatian', saran: 'Saran', info: 'Info' };  // dibaca pembaca layar lewat aria-label titik
 
   function teksAngka(x) { return String(x).replace('.', ','); }
 
@@ -779,7 +779,7 @@
       baris('Transkrip (Whisper)', p.thread_whisper + ' thread, diatur otomatis dari jumlah inti') +
       baris('Kecepatan AI di laptop', p.kecepatan_lokal ? teksAngka(p.kecepatan_lokal) + ' token per detik (diukur dari ringkasan terakhir)' : 'Belum terukur. Muncul setelah tiga ringkasan.');
     var saran = p.saran.length ? p.saran.map(function (x, i) {
-      return '<div class="baris-kelola"><div><b>' + TINGKAT_SARAN[x.tingkat] + ': ' + aman(x.judul) + '</b><span class="keterangan">' + aman(x.isi) + '</span></div>' +
+      return '<div class="baris-kelola"><div><b><span class="titik-tingkat ' + aman(x.tingkat) + '" role="img" aria-label="' + TINGKAT_SARAN[x.tingkat] + '"></span>' + aman(x.judul) + '</b><span class="keterangan">' + aman(x.isi) + '</span></div>' +
         (x.atur ? '<button type="button" class="tombol-garis kecil" data-aksi="terapkanSaran" data-i="' + i + '">Aktifkan</button>' : '') + '</div>';
     }).join('') : '<span class="keterangan">Tidak ada saran.</span>';
     var pakai = p.pemakaian.length ? p.pemakaian.map(function (u) {
@@ -970,7 +970,7 @@
         (sisa.length > batas ? '<p class="keterangan">' + (sisa.length - batas) + ' rapat lain ada di daftar kiri.</p>' : '') + '</section>'
       : '';
     return '<div class="tengah muncul"><div class="lebar-sedang" style="max-width:820px">' +
-      '<div><h1 style="font-size:28px;letter-spacing:-.4px">Halo, ' + aman(keadaan.info.pemilik) + '</h1></div>' + kotakUnduh() +
+      '<div><h1 class="judul-halaman">Rapat</h1></div>' + kotakUnduh() +
       kelompokPerlu + kelompokTerbaru + '</div></div>';
   }
 
@@ -1037,8 +1037,8 @@
 
   function gambarBerandaKosong() {
     return '<div class="tengah muncul"><div class="lebar-sedang">' +
-      '<div><h1 style="font-size:28px;letter-spacing:-.4px">Halo, ' + aman(keadaan.info.pemilik) + '</h1>' +
-      '<p style="margin-top:8px;color:var(--redup)">Belum ada rapat. Mulai dengan merekam, atau impor rekaman yang sudah ada.</p></div>' + kotakUnduh() +
+      '<div><h1 class="judul-halaman">Belum ada rapat</h1>' +
+      '<p style="margin-top:8px;color:var(--redup)">Mulai dengan merekam, atau impor rekaman yang sudah ada.</p></div>' + kotakUnduh() +
       '<div class="kisi-dua">' +
       '<button type="button" class="kartu-pilihan" data-aksi="rekam"><span style="width:44px;height:44px;border-radius:50%;background:var(--rekam);display:flex;align-items:center;justify-content:center"><span class="titik-putih" style="width:14px;height:14px"></span></span>' +
       '<b>Rekam rapat pertama</b><span>Mikrofon dan suara peserta Zoom, Meet, atau Teams terekam bersama. Tanpa bot.</span></button>' +
@@ -1060,7 +1060,7 @@
         '<p>' + aman(t.deskripsi) + '</p>' +
         (t.cocok_untuk && t.cocok_untuk.length ? '<span class="label-isian">Biasanya untuk</span><ul>' + t.cocok_untuk.map(function (c) { return '<li>' + aman(c) + '</li>'; }).join('') + '</ul>' : '') +
         '<span class="label-isian">Isi notulen</span><span class="keterangan">' + t.bagian.map(aman).join(', ') + '</span>' +
-        '<button type="button" class="' + (dipilih ? 'tombol-garis' : 'tombol-utama') + ' kecil" data-aksi="pilihTemplate" data-kode="' + aman(t.kode) + '">' +
+        '<button type="button" class="tombol-garis kecil" data-aksi="pilihTemplate" data-kode="' + aman(t.kode) + '"' + (dipilih ? ' aria-current="true"' : '') + '>' +
         (dipilih ? 'Tipe yang dipakai' : 'Pilih tipe ini') + '</button></div>';
     }).join('') + '</div>';
   }
@@ -1076,8 +1076,8 @@
         (t.ada ? '<span class="titik-ada" aria-label="sudah dibuat"></span>' : '') + '</button>';
     }).join('') + '<button type="button" class="tombol-garis kecil" data-aksi="ubahKatalog" aria-expanded="' + !!keadaan.katalogBuka + '">' +
       (keadaan.katalogBuka ? 'Tutup daftar tipe' : 'Semua tipe notulen (' + r.templates.length + ')') + '</button></div>' +
-      (terpilih && !keadaan.katalogBuka ? '<div class="info-tipe"><b>' + aman(terpilih.nama) + '</b>: ' + aman(terpilih.deskripsi) +
-        (terpilih.cocok_untuk && terpilih.cocok_untuk.length ? ' <span class="keterangan">Biasanya untuk: ' + terpilih.cocok_untuk.map(aman).join('; ') + '.</span>' : '') + '</div>' : '') +
+      (terpilih && !keadaan.katalogBuka ? '<div class="info-tipe"><p><b>' + aman(terpilih.nama) + '</b>: ' + aman(terpilih.deskripsi) + '</p>' +
+        (terpilih.cocok_untuk && terpilih.cocok_untuk.length ? '<p class="keterangan">Biasanya untuk: ' + terpilih.cocok_untuk.map(aman).join('; ') + '.</p>' : '') + '</div>' : '') +
       (keadaan.katalogBuka ? gambarKatalog(r) : '');
 
     var ring = keadaan.ringkasan;
@@ -1176,7 +1176,7 @@
     return '<article class="kartu kartu-koreksi"><h2>Koreksi dengan AI</h2>' +
       '<span class="keterangan">Tulis apa yang salah dan yang benar, dengan bahasa biasa. Contoh: Kegiatan berlangsung 29 November sampai 20 Desember, bukan hanya 6 Desember.' +
       (r.rahasia ? ' Rapat ini Rahasia, jadi hanya AI di laptop yang dipakai.' : '') + '</span>' +
-      (k.galat ? '<div class="peringatan">' + aman(k.galat) + '</div>' : '') +
+      (k.galat ? '<div class="peringatan penting">' + aman(k.galat) + '</div>' : '') +
       '<textarea id="teksKoreksi" class="isian-panjang" rows="3" maxlength="600" placeholder="Tulis koreksinya di sini" aria-label="Koreksi untuk ringkasan" data-masukan="koreksi">' +
       aman(k.teks || '') + '</textarea>' +
       '<div class="baris-aksi"><button type="button" class="tombol-utama" data-aksi="kirimKoreksi">Minta AI memperbaiki</button>' + aksiTutup + '</div></article>';
@@ -1272,7 +1272,7 @@
       ? '<button type="button" class="tombol-utama" data-aksi="jalankanOllama">Jalankan Ollama</button>' +
         '<button type="button" class="tombol-garis" data-aksi="ulangiProses">Coba lagi</button>'
       : '<button type="button" class="tombol-utama" data-aksi="ulangiProses">Coba lagi dari langkah ini</button>';
-    return '<div class="peringatan" role="alert" style="display:flex;flex-direction:column;gap:10px;align-items:flex-start">' +
+    return '<div class="peringatan penting" role="alert" style="display:flex;flex-direction:column;gap:10px;align-items:flex-start">' +
       '<span><b>' + aman(judul) + '</b>' + (p.pesan ? '<br>' + aman(p.pesan) : '') +
       (tanpaModel ? '<br>Unduh model sekali lewat Terminal dengan perintah <code>ollama pull</code>, lalu tekan Coba lagi.' : '') +
       (r.ada_transkrip ? '<br>Transkrip yang sudah jadi tetap tersimpan.' : '') + '</span>' +

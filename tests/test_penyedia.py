@@ -603,3 +603,16 @@ def test_nama_sumber_layanan_awan():
 @pytest.mark.parametrize("kunci_bentuk", ["sk-or-v1-" + "a" * 40, "gsk_" + "Ab1" * 14, "sk-" + "a1B2" * 9])
 def test_pembersih_mengenali_bentuk_kunci_layanan_lain(kunci_bentuk):
     assert kunci_bentuk not in kunci.bersihkan(f"galat {kunci_bentuk} selesai")
+
+
+def test_catatan_awan_gagal_tidak_memuat_titik_ganda_sebelum_tanda_kurung():
+    """Alasan dari layanan sering berakhir titik; dibungkus tanda kurung jadinya '.).' dan terbaca janggal."""
+    from notula.penyedia import AIGabungan
+
+    class Awan:
+        nama_layanan = "Layanan Uji"
+
+    g = AIGabungan(Awan(), object())
+    g._jatuh(AITidakTersedia("Kuota habis. Coba lagi nanti. "))
+    assert g.catatan == "Layanan Uji gagal (Kuota habis. Coba lagi nanti). Dipakai AI di laptop."
+    assert ".)" not in g.catatan

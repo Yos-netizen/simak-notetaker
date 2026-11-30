@@ -182,7 +182,7 @@
 
   var tanpaAudio = {};
   var baruSet = { 1: true };  // rapat 1 baru selesai dan belum dibuka: titik hijau di daftar
-  var catatanAwan = { 1: 'Gemini gagal (Kuota harian jalur gratis Gemini habis (20 permintaan per hari untuk gemini-3.6-flash). Coba lagi sekitar 17 jam 47 menit lagi.). Dipakai AI di laptop.' };
+  var catatanAwan = { 1: 'Gemini gagal (Kuota harian jalur gratis Gemini habis (20 permintaan per hari untuk gemini-3.6-flash). Coba lagi sekitar 17 jam 47 menit lagi). Dipakai AI di laptop.' };
 
   function rapat(id) {
     var r = RAPAT.filter(function (x) { return x.id === id; })[0];

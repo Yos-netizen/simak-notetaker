@@ -210,7 +210,7 @@ class AIGabungan:
 
     def _jatuh(self, galat):
         self._awan = None
-        self._alasan = str(galat)
+        self._alasan = str(galat).strip().rstrip(".")  # dibungkus tanda kurung: titik akhir membuat '.).'
         self.catatan = f"{self._nama} gagal ({self._alasan}). Dipakai AI di laptop."
 
     def tersedia(self):

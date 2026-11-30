@@ -2,6 +2,26 @@
 
 Setiap versi ditulis dengan bahasa sehari-hari dulu, lalu rincian teknis di bagian "Teknis".
 
+## Belum dirilis
+
+### Yang berubah, dengan bahasa awam
+
+- **Tampilan lebih rapi dan lega.** Judul halaman memakai huruf serif (Lora) yang lebih besar, sudut kartu dan tombol lebih tegas, dan ruang antarbagian lebih lapang. Tema gelap menjadi lebih hitam dan dalam. Warna oranye dipakai lebih hemat: catatan biasa kini berlatar netral, dan oranye hanya untuk tombol utama, pilihan aktif, dan hal yang butuh tindakan.
+- **Daftar tipe notulen lebih tenang.** Sembilan tombol oranye "Pilih tipe ini" menjadi tombol bergaris, dan label kategori memakai huruf biasa.
+- **Judul halaman tidak lagi berupa sapaan.** Beranda menampilkan "Rapat", dan beranda kosong menampilkan "Belum ada rapat".
+- **Perbaikan kalimat:** tanda titik dua yang nyasar di kotak penjelasan tipe, kalimat yang tersambung tanpa titik di Pengaturan, dan titik ganda pada catatan "Gemini gagal (...)." tidak muncul lagi.
+- Saran di halaman Perangkat ditandai titik kecil, bukan awalan "Saran:" atau "Info:".
+
+### Teknis
+
+- Huruf Lora (SIL OFL 1.1) dibundel di `notula/tampilan/huruf/`, dipakai lewat `--font-judul` hanya untuk `h1`.
+- Token sudut: kartu 8, sedang 8, tombol 6, chip 4 px. Semua `border-radius` tertulis langsung diganti token. Padding dirapikan ke kelipatan 4. Bobot 800 dihapus, sebagian judul 700 menjadi 600, dan label kapital berjarak lebar dihapus.
+- `.peringatan` kini netral; `.peringatan.penting` dipakai untuk galat, mikrofon, dan disk hampir penuh. `.pil` netral.
+- Tema gelap: `--kertas` #060607, `--kartu` #0E0E10, `--isian` #141416. Kontras dihitung: semua pasangan teks lolos 4,5 banding 1 dan batas komponen lolos 3 banding 1.
+- `AIGabungan._jatuh` membuang titik akhir alasan sebelum dibungkus tanda kurung (tes baru di `tests/test_penyedia.py`).
+- Tes baru `tests/test_tampilan_huruf.py`: berkas huruf yang dirujuk CSS harus ada dan berlisensi, dan sudut harus memakai token.
+- Token ini perlu dicerminkan di Design System Simak.
+
 ## 0.11.0 (17-11-2026)
 
 ### Yang baru, dengan bahasa awam
