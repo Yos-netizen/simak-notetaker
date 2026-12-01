@@ -547,7 +547,7 @@
     var d = document.documentElement.dataset;
     d.huruf = t.ukuran_huruf || 'normal';
     d.padat = t.kepadatan || 'nyaman';
-    d.aksen = t.warna_aksen || 'oranye';
+    d.aksen = t.warna_aksen || 'biru';
     d.lebar = t.lebar_transkrip || 'normal';
     d.gaya = t.gaya || 'bersih';
     d.efek = t.kurangi_efek ? 'kurang' : 'normal';
@@ -569,6 +569,9 @@
       return '<option value="' + aman(kode) + '"' + (kode === nilai ? ' selected' : '') + '>' + aman(nama) + '</option>';
     }).join('') + '</select>';
   }
+
+  // Biru bawaan. Hijau tidak lagi ditawarkan (bentrok dengan hijau 'siap'), tetapi pilihan lama tetap berlaku dan tampil bila dipakai.
+  var DAFTAR_AKSEN = [['biru', 'Biru'], ['teal', 'Teal'], ['indigo', 'Indigo'], ['hitam', 'Grafit'], ['amber', 'Amber'], ['oranye', 'Oranye']];
 
   function grupTampilan(judul, kunci, daftar, nilai) {
     return '<span class="label-isian">' + judul + '</span><div class="chip-template" role="radiogroup" aria-label="' + judul + '">' +
@@ -607,7 +610,7 @@
         '<span class="keterangan">Bisa juga lewat tombol bulan atau matahari di kanan atas.</span>' +
         grupTampilan('Gaya', 'gaya', [['bersih', 'Bersih'], ['gradien', 'Gradien']], n.gaya || 'bersih') +
         '<span class="keterangan">Bersih: datar dan tenang. Gradien: tombol utama dan bilah kemajuan berwarna dua tingkat satu warna, plus semburat halus di pojok.</span>' +
-        grupTampilan('Warna aksen', 'warna_aksen', [['oranye', 'Oranye'], ['biru', 'Biru'], ['hijau', 'Hijau'], ['hitam', 'Hitam']], n.warna_aksen || 'oranye') +
+        grupTampilan('Warna aksen', 'warna_aksen', DAFTAR_AKSEN.concat(n.warna_aksen === 'hijau' ? [['hijau', 'Hijau']] : []), n.warna_aksen || 'biru') +
         grupTampilan('Ukuran huruf bacaan', 'ukuran_huruf', [['kecil', 'Kecil'], ['normal', 'Normal'], ['besar', 'Besar']], n.ukuran_huruf || 'normal') +
         '<span class="keterangan">Hanya teks ringkasan dan transkrip. Untuk membesarkan semuanya pakai Ctrl +.</span>' +
         grupTampilan('Kepadatan', 'kepadatan', [['nyaman', 'Nyaman'], ['ringkas', 'Ringkas']], n.kepadatan || 'nyaman') +

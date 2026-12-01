@@ -6,13 +6,13 @@ Dial: ENERGY 1 / RHYTHM 1 / MOTION 1. Alasannya: dipakai harian untuk membaca ri
 
 ## Identitas
 
-- **Dasar putih dan hitam**, abu lembut (`--kertas`) untuk latar, dan **satu aksen oranye** (`--nila` untuk isian dan tombol, `--aksen-teks` untuk teks dan tautan). Nama token `--nila` dan `--kunyit` dipertahankan karena perannya sama; nilainya kini oranye.
-- Tombol utama berlatar oranye dengan **tulisan hitam** (kontras 6,5 banding 1; tulisan putih di oranye ini hanya 3 banding 1 dan tidak lolos). Oranye sebagai teks memakai versi lebih gelap (`--aksen-teks`, kontras 5,4).
+- **Dasar putih dan hitam**, abu lembut (`--kertas`) untuk latar, dan **satu aksen** (`--nila` untuk isian dan tombol, `--aksen-teks` untuk teks dan tautan). Bawaannya **biru** (#1D4ED8 di mode terang, #7C9BFF di mode gelap). Pemakai bisa memilih teal, indigo, grafit, amber, atau oranye di Pengaturan; hijau hanya pilihan lama dan tidak ditawarkan lagi karena bentrok dengan hijau "siap". Nama token `--nila` (indigo) dan `--kunyit` dipertahankan karena perannya sama. Oranye tidak lagi jadi bawaan: dipadukan dengan latar hitam ia terlalu mirip identitas situs tertentu.
+- Tombol utama berlatar aksen: tulisan putih di mode terang, tulisan hitam di mode gelap (aksen gelap lebih terang). Kontras setiap pilihan dihitung otomatis oleh `tests/test_aksen.py` (tulisan di tombol, teks aksen, rujukan waktu, sorotan, dan batas komponen, semuanya minimal 4,5 banding 1, atau 3 banding 1 untuk batas).
 - Merah (`--rekam`) hanya untuk merekam dan bahaya, hijau hanya untuk "siap" dan "baru selesai". Warna status bukan bagian palet inti.
 - Kartu putih bergaris tipis dengan bayangan lembut. Bayangan lebih tegas untuk yang melayang (menu, panel, kotak dialog).
 - Kabur ringan (blur) hanya di dua lapisan yang melayang: latar kotak dialog (4 px) dan menu (14 px, latar setengah tembus). Mati otomatis bila Windows mematikan efek transparansi.
-- Mode terang dan gelap dua-duanya lengkap (gelap: hitam dalam #060607, kartu #0E0E10, aksen #FF8A3D), dengan pilihan "Ikuti Windows".
-- Aksen oranye dipakai hemat: tombol utama, pilihan yang sedang aktif, rujukan waktu, dan sorotan. Catatan biasa (informasi, saran) memakai permukaan netral dengan garis tipis. Latar peach hanya untuk yang butuh tindakan segera (`.peringatan.penting`).
+- Mode terang dan gelap dua-duanya lengkap. Latar gelap berupa grafit kebiruan (latar #080A0F, kartu #10131A, isian #161A23), bukan hitam pekat, supaya tidak terkesan seperti hitam dengan aksen oranye. Ada pilihan "Ikuti Windows".
+- Aksen dipakai hemat: tombol utama, pilihan yang sedang aktif, rujukan waktu, dan sorotan. Catatan biasa (informasi, saran) memakai permukaan netral dengan garis tipis. Latar kuning (`--waspada`, tidak mengikuti warna aksen) hanya untuk yang butuh tindakan segera (`.peringatan.penting`).
 - Tanda Simak: huruf S tulisan tangan putih di kotak teal (#0F4C5C), tanpa cincin atau hiasan lain supaya terbaca sampai 16 px. Bentuk S berasal dari huruf Permanent Marker (Apache-2.0) yang digambar menjadi path; tidak ada berkas font yang dibundel. Sumbernya `notula/tampilan/simak-tanda.svg`; `simak.ico`, ikon tab, dan logo di aplikasi semuanya diturunkan darinya (`pemasang/buat_ikon.py`). Merah tidak dipakai di logo karena berarti merekam.
 - Motif khas: sorotan lembut (`--stabilo`) pada kata dan kalimat yang dirujuk.
 

@@ -2,7 +2,7 @@
 
 Setiap versi ditulis dengan bahasa sehari-hari dulu, lalu rincian teknis di bagian "Teknis".
 
-## Belum dirilis
+## 0.12.0 (01-12-2026)
 
 ### Yang berubah, dengan bahasa awam
 
@@ -10,6 +10,8 @@ Setiap versi ditulis dengan bahasa sehari-hari dulu, lalu rincian teknis di bagi
 - **Daftar tipe notulen lebih tenang.** Sembilan tombol oranye "Pilih tipe ini" menjadi tombol bergaris, dan label kategori memakai huruf biasa.
 - **Judul halaman tidak lagi berupa sapaan.** Beranda menampilkan "Rapat", dan beranda kosong menampilkan "Belum ada rapat".
 - **Perbaikan kalimat:** tanda titik dua yang nyasar di kotak penjelasan tipe, kalimat yang tersambung tanpa titik di Pengaturan, dan titik ganda pada catatan "Gemini gagal (...)." tidak muncul lagi.
+- **Warna aksen bawaan kini biru**, tidak lagi oranye. Pilihan di Pengaturan > Tampilan: Biru, Teal, Indigo, Grafit, Amber, dan Oranye. Latar mode gelap kini grafit kebiruan, bukan hitam pekat. **Pilihanmu tidak diganti diam-diam:** Simak menyimpan pengaturan begitu ada yang pernah disimpan, jadi bila kamu sudah memakai oranye, warnanya tetap oranye sampai kamu memilih Biru sendiri. Yang pernah memilih Hijau tetap hijau (pilihan itu tidak ditawarkan lagi).
+- Peringatan yang butuh tindakan (galat, mikrofon, disk hampir penuh) kini berlatar kuning, tidak lagi mengikuti warna aksen.
 - Saran di halaman Perangkat ditandai titik kecil, bukan awalan "Saran:" atau "Info:".
 - **Logo baru:** huruf S tulisan tangan putih di kotak teal. Berlaku untuk ikon aplikasi (`.exe`, pemasang, pintasan), ikon tab, dan logo di sisi samping. Ikon lama yang masih tampil di taskbar atau pintasan bisa tertahan beberapa saat oleh cache Windows; memulai ulang Explorer atau memasang ulang membereskannya.
 
@@ -23,6 +25,8 @@ Setiap versi ditulis dengan bahasa sehari-hari dulu, lalu rincian teknis di bagi
 - Tes baru `tests/test_tampilan_huruf.py`: berkas huruf yang dirujuk CSS harus ada dan berlisensi, dan sudut harus memakai token.
 - Logo: `simak-tanda.svg` jadi satu sumber. `pemasang/buat_ikon.py` kini menggambar SVG itu (kotak, lingkaran, dan path M/L/Q/Z) dengan numpy lalu menyusun `simak.ico` berukuran 16, 20, 24, 32, 40, 48, 64, 128, 256 (sebelumnya 16, 24, 32, 48, 64, 128, 256). Hasilnya diuji terhadap render Chromium (selisih rata-rata kurang dari 2,5 dari 255). Logo di aplikasi memuat `simak-tanda.svg` lewat `<img>`, tidak lagi gambar tertanam. `simak-tanda-garis.svg` kini versi satu warna tanpa kotak.
 - `uji/pasang_pintasan.py` tidak lagi menggambar ikon sendiri dan tidak menimpa `simak.ico`.
+- Aksen: bawaan di `:root` dan dasar gelap kini biru; `[data-aksen=...]` untuk teal, indigo, hitam (label Grafit), amber, oranye, dan hijau (hanya nilai lama). Token baru `--waspada` dan `--waspada-garis`. `DAFTAR_AKSEN` di `aplikasi.js` memuat enam pilihan; `jembatan.PILIHAN_TAMPILAN` tetap menerima `hijau` agar pengaturan lama tidak rusak. Cincin fokus yang tertulis oranye (sudah tertimpa `color-mix`) dihapus.
+- Tes baru `tests/test_aksen.py` (19): kontras setiap aksen di mode terang dan gelap, kuning waspada tidak ikut aksen, dasar gelap terbaca, dan daftar pilihan di JavaScript, Python, dan CSS sama.
 - Token ini perlu dicerminkan di Design System Simak.
 
 ## 0.11.0 (17-11-2026)

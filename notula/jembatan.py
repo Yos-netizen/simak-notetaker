@@ -38,7 +38,7 @@ from notula.template import ALIAS, ambil_template, daftar_template
 from notula.transkripsi import jam, jumlah_thread, teks_berlabel
 
 NAMA_APLIKASI = "Simak"
-VERSI = "0.11.0"
+VERSI = "0.12.0"
 BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
 # Token pembicara-1 sampai pembicara-8 di Design System Simak (terbaca di atas kartu dan stabilo);
 # diulang bila pembicara lebih dari delapan
@@ -53,7 +53,7 @@ BOLEH_DIATUR = {"nama_pemilik": "", "model_ai": "", "model_whisper": "", "templa
 TEMA = ("terang", "gelap", "ikut")
 PILIHAN_MESIN = ("cpu", "otomatis", "openvino-gpu")  # openvino-cpu hanya lewat berkas pengaturan: tidak lebih cepat dari faster-whisper di CPU
 PILIHAN_TAMPILAN = {"ukuran_huruf": ("kecil", "normal", "besar"), "kepadatan": ("nyaman", "ringkas"),
-                    "warna_aksen": ("oranye", "biru", "hijau", "hitam"), "lebar_transkrip": ("normal", "lebar"),
+                    "warna_aksen": ("biru", "teal", "indigo", "hitam", "amber", "oranye", "hijau"), "lebar_transkrip": ("normal", "lebar"),
                     "gaya": ("bersih", "gradien")}
 
 

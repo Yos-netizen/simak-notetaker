@@ -26,7 +26,7 @@
 }
 
 :root {
-  /* Dasar putih dan hitam, abu lembut untuk latar, satu aksen oranye. Nama --nila dan --kunyit dipertahankan: perannya sama. */
+  /* Dasar putih dan hitam, abu lembut untuk latar, satu aksen (bawaan biru; pilihan lain di bawah). Nama --nila dan --kunyit dipertahankan: perannya sama. */
   --kertas: #F6F6F5;
   --kartu: #FFFFFF;
   --isian: #FAFAF9;
@@ -34,14 +34,16 @@
   --redup: #5B5B60;
   --garis: #E4E4E2;
   --garis-isian: #85858A;
-  --nila: #F26B1D;
-  --nila-tua: #DB5A0D;
-  --nila-muda: #FFEFE5;
-  --on-nila: #0B0B0C;
-  --aksen-teks: #B24A0B;
-  --kunyit: #F26B1D;
-  --stabilo: #FFDCC4;
-  --kunyit-tua: #B24A0B;
+  --nila: #1D4ED8;
+  --nila-tua: #1E40AF;
+  --nila-muda: #E8EEFD;
+  --on-nila: #FFFFFF;
+  --aksen-teks: #1E40AF;
+  --kunyit: #1D4ED8;
+  --stabilo: #D5E1FB;
+  --kunyit-tua: #1E40AF;
+  --waspada: #FFF4D6;
+  --waspada-garis: #B07A00;
   --rekam: #D3263B;
   --on-rekam: #FFFFFF;
   --rekam-muda: #FDECEE;
@@ -81,7 +83,7 @@ button:active { transform: scale(.98); }
 button:disabled { cursor: not-allowed; opacity: .55; }
 button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--aksen-teks); outline-offset: 2px; }
 input { transition: border-color .18s ease, box-shadow .18s ease; }
-input:focus { border-color: var(--nila) !important; box-shadow: 0 0 0 3px rgba(242, 107, 29, .25); outline: none; }
+input:focus { border-color: var(--nila) !important; outline: none; }
 h1, h2, h3, p { margin: 0; }
 h1 { font-family: var(--font-judul); font-weight: 600; }
 .judul-halaman { font-size: 32px; line-height: 1.15; letter-spacing: -.3px; }
@@ -206,7 +208,7 @@ li.jalan .tanda-langkah { background: var(--nila-muda); color: var(--aksen-teks)
 .keterangan { font-size: 13px; color: var(--redup); }
 .peringatan { background: var(--isian); border: 1px solid var(--garis-isian); border-radius: var(--sudut-sedang); padding: 12px 16px; font-size: 14px; color: var(--tinta); line-height: 1.5; }
 /* Hanya untuk yang butuh tindakan segera (galat, mikrofon, disk hampir penuh); catatan biasa tetap netral */
-.peringatan.penting { background: var(--stabilo); border-color: var(--kunyit); }
+.peringatan.penting { background: var(--waspada); border-color: var(--waspada-garis); }
 .daftar-masalah { margin: 0; padding-left: 20px; font-size: 14px; color: var(--merah-tua); line-height: 1.5; }
 
 .kartu { background: var(--kartu); border: 1px solid var(--garis); border-radius: var(--sudut-kartu); padding: 20px 24px; display: flex; flex-direction: column; gap: 12px; }
@@ -444,21 +446,21 @@ html, body { overflow: hidden; }  /* yang bergulir hanya isi panel; halaman tida
 /* Mode gelap: warna yang sama perannya, dibalik terang-gelapnya */
 [data-tema="gelap"] {
   color-scheme: dark;
-  --kertas: #060607;
-  --kartu: #0E0E10;
-  --isian: #141416;
-  --tinta: #F4F4F3;
-  --redup: #A3A3A8;
-  --garis: #26262A;
-  --garis-isian: #6B6B70;
-  --nila: #FF8A3D;
-  --nila-tua: #FFA25F;
-  --nila-muda: #2B1A10;
+  --kertas: #080A0F;
+  --kartu: #10131A;
+  --isian: #161A23;
+  --tinta: #F2F4F7;
+  --redup: #A0A7B5;
+  --garis: #232938;
+  --garis-isian: #6B7385;
+  --nila: #7C9BFF;
+  --nila-tua: #9DB4FF;
+  --nila-muda: #121A33;
   --on-nila: #0B0B0C;
-  --aksen-teks: #FF9F5C;
-  --kunyit: #FF8A3D;
-  --stabilo: #5A2E12;
-  --kunyit-tua: #FF9F5C;
+  --aksen-teks: #9DB4FF;
+  --kunyit: #7C9BFF;
+  --stabilo: #1F2C5C;
+  --kunyit-tua: #9DB4FF;
   --rekam: #C93346;  /* tulisan putih tetap terbaca (kontras 4,9) */
   --rekam-muda: #3B1820;
   --merah-tua: #FF8D9B;
@@ -468,6 +470,8 @@ html, body { overflow: hidden; }  /* yang bergulir hanya isi panel; halaman tida
   --bayang-kartu: 0 1px 2px rgba(0, 0, 0, .5);
   --bayang-panel: 8px 0 24px rgba(0, 0, 0, .45);
   --bayang-melayang: 0 10px 30px rgba(0, 0, 0, .6);
+  --waspada: #2B2209;
+  --waspada-garis: #B98A1E;
 }
 /* Tombol berlatar tinta: tinta jadi terang di mode gelap, jadi tulisannya ikut gelap */
 [data-tema="gelap"] .tombol-transkrip.buka, [data-tema="gelap"] .chip-template button.aktif,
@@ -475,7 +479,6 @@ html, body { overflow: hidden; }  /* yang bergulir hanya isi panel; halaman tida
 [data-tema="gelap"] .kotak-stop { background: var(--kertas); }
 /* Warna pembicara (nila, cokelat, hijau tua, ...) dibuat lebih terang supaya terbaca di latar gelap */
 [data-tema="gelap"] .segmen .nama, [data-tema="gelap"] .waktu-segmen { filter: brightness(1.9) saturate(.8); }
-[data-tema="gelap"] input:focus { box-shadow: 0 0 0 3px rgba(255, 138, 61, .3); }
 
 /* Tombol tema, menu Pengaturan, kamus ringkas */
 .tombol-tema { width: 26px; height: 26px; margin-right: 6px; border: 1px solid var(--garis); border-radius: 50%; background: var(--kartu); color: var(--redup); display: flex; align-items: center; justify-content: center; padding: 0; }
@@ -609,22 +612,40 @@ input:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--nila) 28%, transpar
 [data-efek="kurang"] .latar-modal, [data-efek="kurang"] .menu-konteks { backdrop-filter: none; -webkit-backdrop-filter: none; }
 [data-efek="kurang"] *, [data-efek="kurang"] *::before, [data-efek="kurang"] *::after { animation: none !important; transition: none !important; }
 
-[data-aksen="biru"] { --nila: #2F5BFF; --nila-tua: #1E45D6; --nila-muda: #E8EEFF; --on-nila: #FFFFFF; --aksen-teks: #1E45D6;
-  --kunyit: #2F5BFF; --stabilo: #D6E2FF; --kunyit-tua: #1E45D6; }
-[data-tema="gelap"][data-aksen="biru"] { --nila: #7C9BFF; --nila-tua: #9DB4FF; --nila-muda: #141C3A; --on-nila: #0B0B0C; --aksen-teks: #9DB4FF;
-  --kunyit: #7C9BFF; --stabilo: #1F2C5C; --kunyit-tua: #9DB4FF; }
+[data-aksen="oranye"] { --nila: #F26B1D; --nila-tua: #DB5A0D; --nila-muda: #FFEFE5; --on-nila: #0B0B0C; --aksen-teks: #B24A0B;
+  --kunyit: #F26B1D; --stabilo: #FFDCC4; --kunyit-tua: #B24A0B; }
+[data-tema="gelap"][data-aksen="oranye"] { --nila: #FF8A3D; --nila-tua: #FFA25F; --nila-muda: #2B1A10; --on-nila: #0B0B0C; --aksen-teks: #FF9F5C;
+  --kunyit: #FF8A3D; --stabilo: #5A2E12; --kunyit-tua: #FF9F5C; }
+[data-aksen="teal"] { --nila: #0E7490; --nila-tua: #155E75; --nila-muda: #E2F3F7; --on-nila: #FFFFFF; --aksen-teks: #155E75;
+  --kunyit: #0E7490; --stabilo: #CDE9F0; --kunyit-tua: #155E75; }
+[data-tema="gelap"][data-aksen="teal"] { --nila: #34C2D8; --nila-tua: #67D4E4; --nila-muda: #0B2A31; --on-nila: #0B0B0C; --aksen-teks: #67D4E4;
+  --kunyit: #34C2D8; --stabilo: #104450; --kunyit-tua: #67D4E4; }
 [data-aksen="hijau"] { --nila: #0B7A52; --nila-tua: #096443; --nila-muda: #E3F4EC; --on-nila: #FFFFFF; --aksen-teks: #096443;
   --kunyit: #0B7A52; --stabilo: #CBEBDB; --kunyit-tua: #096443; }
 [data-tema="gelap"][data-aksen="hijau"] { --nila: #3DD598; --nila-tua: #6BE3B3; --nila-muda: #0F2A20; --on-nila: #0B0B0C; --aksen-teks: #6BE3B3;
   --kunyit: #3DD598; --stabilo: #1C4A39; --kunyit-tua: #6BE3B3; }
-[data-aksen="hitam"] { --nila: #0B0B0C; --nila-tua: #2A2A2C; --nila-muda: #EDEDEC; --on-nila: #FFFFFF; --aksen-teks: #0B0B0C;
-  --kunyit: #0B0B0C; --stabilo: #E4E4E2; --kunyit-tua: #0B0B0C; }
-[data-tema="gelap"][data-aksen="hitam"] { --nila: #F4F4F3; --nila-tua: #DADAD8; --nila-muda: #232325; --on-nila: #0B0B0C; --aksen-teks: #F4F4F3;
-  --kunyit: #F4F4F3; --stabilo: #3A3A3D; --kunyit-tua: #F4F4F3; }
-:root { --g1: #D55E1A; --g2: #F7A677; }
-[data-tema="gelap"] { --g1: #E07936; --g2: #FFB98B; }
-[data-aksen="biru"] { --g1: #2242B8; --g2: #3B65FF; }
-[data-tema="gelap"][data-aksen="biru"] { --g1: #6D88E0; --g2: #B0C3FF; }
+[data-aksen="indigo"] { --nila: #3949AB; --nila-tua: #283593; --nila-muda: #E8EAF6; --on-nila: #FFFFFF; --aksen-teks: #283593;
+  --kunyit: #3949AB; --stabilo: #D5D9F0; --kunyit-tua: #283593; }
+[data-tema="gelap"][data-aksen="indigo"] { --nila: #8C9EFF; --nila-tua: #AEBBFF; --nila-muda: #171B3D; --on-nila: #0B0B0C; --aksen-teks: #AEBBFF;
+  --kunyit: #8C9EFF; --stabilo: #272F66; --kunyit-tua: #AEBBFF; }
+[data-aksen="hitam"] { --nila: #1F2937; --nila-tua: #111827; --nila-muda: #ECEFF3; --on-nila: #FFFFFF; --aksen-teks: #1F2937;
+  --kunyit: #1F2937; --stabilo: #E2E6EC; --kunyit-tua: #1F2937; }
+[data-tema="gelap"][data-aksen="hitam"] { --nila: #F2F4F7; --nila-tua: #D8DCE3; --nila-muda: #1D222C; --on-nila: #0B0B0C; --aksen-teks: #F2F4F7;
+  --kunyit: #F2F4F7; --stabilo: #343B49; --kunyit-tua: #F2F4F7; }
+[data-aksen="amber"] { --nila: #B45309; --nila-tua: #92400E; --nila-muda: #FEF3E2; --on-nila: #FFFFFF; --aksen-teks: #92400E;
+  --kunyit: #B45309; --stabilo: #FDE7B8; --kunyit-tua: #92400E; }
+[data-tema="gelap"][data-aksen="amber"] { --nila: #F5B94A; --nila-tua: #FFD27A; --nila-muda: #2B2008; --on-nila: #0B0B0C; --aksen-teks: #FFD27A;
+  --kunyit: #F5B94A; --stabilo: #4A3708; --kunyit-tua: #FFD27A; }
+:root { --g1: #1E40AF; --g2: #3B6CF0; }
+[data-tema="gelap"] { --g1: #6D88E0; --g2: #B0C3FF; }
+[data-aksen="oranye"] { --g1: #D55E1A; --g2: #F7A677; }
+[data-tema="gelap"][data-aksen="oranye"] { --g1: #E07936; --g2: #FFB98B; }
+[data-aksen="teal"] { --g1: #0B5A70; --g2: #2AA3BD; }
+[data-tema="gelap"][data-aksen="teal"] { --g1: #3FB5CC; --g2: #8FE0EE; }
+[data-aksen="indigo"] { --g1: #283593; --g2: #5C6BC0; }
+[data-tema="gelap"][data-aksen="indigo"] { --g1: #7F92F0; --g2: #C5CEFF; }
+[data-aksen="amber"] { --g1: #8A4309; --g2: #D98A2B; }
+[data-tema="gelap"][data-aksen="amber"] { --g1: #E8A93A; --g2: #FFD98E; }
 [data-aksen="hijau"] { --g1: #08583B; --g2: #1A825C; }
 [data-tema="gelap"][data-aksen="hijau"] { --g1: #36BB86; --g2: #8BE6C1; }
 [data-aksen="hitam"] { --g1: #080809; --g2: #6D6D6D; }
