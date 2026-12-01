@@ -2,6 +2,24 @@
 
 Setiap versi ditulis dengan bahasa sehari-hari dulu, lalu rincian teknis di bagian "Teknis".
 
+## 0.13.0 (01-12-2026)
+
+### Yang berubah, dengan bahasa awam
+
+- **Notifikasi kini datang atas nama Simak**, lengkap dengan ikon Simak. Sebelumnya notifikasi selesai tampil sebagai "Windows PowerShell". Pemasang 0.13.0 mendaftarkan identitas Simak untuk pintasan di Start dan Desktop. Aplikasi juga mendaftarkannya sendiri saat dibuka, jadi pemakai yang menjalankan Simak tanpa pemasang tetap mendapat nama dan ikon yang benar.
+- **Judul rapat Rahasia tidak lagi muncul di notifikasi.** Notifikasi hanya berbunyi "Rapat bertanda Rahasia. Buka Simak untuk melihatnya." Notifikasi bisa tampil di layar yang dilihat orang lain, jadi judulnya disembunyikan.
+- **Tombol "Uji notifikasi"** di Pengaturan > Umum, untuk memeriksa apakah Windows menampilkan notifikasi Simak (misalnya saat mode Jangan ganggu menyala).
+- **Perbaikan:** judul rapat yang berisi tanda kutip atau karakter khusus tidak lagi memotong atau merusak teks notifikasi.
+
+### Teknis
+
+- Berkas baru `notula/identitas.py`: AUMID `YSB.OAA.Simak`, pendaftaran `HKCU\Software\Classes\AppUserModelId\<aumid>` (`DisplayName`, `IconUri`, `IconBackgroundColor`), dan `SetCurrentProcessExplicitAppUserModelID`. Semua fungsi tidak melempar galat dan bernilai False di luar Windows. Dipanggil dari `jalankan_simak.py` setelah `--cek-paket`.
+- `Simak.iss`: `#define Aumid`, parameter `AppUserModelID` pada kedua pintasan, dan seksi `[Registry]` dengan `uninsdeletekey` agar pencopotan membersihkan registri.
+- `beri_tahu_windows` tidak lagi menyisipkan judul ke baris perintah. Judul, isi, dan AUMID dikirim lewat variabel lingkungan `SIMAK_*`, skripnya lewat `-EncodedCommand`. Ini menutup celah injeksi PowerShell lewat judul rapat.
+- `pemasang/buat_ikon.py` kini juga menghasilkan `notula/tampilan/simak-notifikasi.png` (256 px).
+- Tes baru `tests/test_identitas.py`; tes registri dan shell32 sungguhan hanya berjalan di Windows dan memakai AUMID uji terpisah.
+- Belum ada: notifikasi yang dikirim dari dalam proses Simak dan klik notifikasi yang membuka rapat (rencana tahap berikutnya).
+
 ## 0.12.0 (01-12-2026)
 
 ### Yang berubah, dengan bahasa awam

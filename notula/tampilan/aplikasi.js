@@ -598,6 +598,8 @@
       isi = '<label class="label-isian" for="atur-nama_pemilik">Nama Anda</label>' +
         '<input id="atur-nama_pemilik" class="isian" maxlength="40" data-atur="nama_pemilik" value="' + aman(n.nama_pemilik) + '">' +
         '<span class="keterangan">Label suara Anda di transkrip rapat berikutnya.</span>' +
+        '<div class="blok-penyedia"><h3>Notifikasi</h3><div class="baris-kelola"><div><b>Uji notifikasi</b><span class="keterangan">Simak memberi tahu lewat Windows saat ringkasan selesai. Judul rapat Rahasia tidak ditampilkan.</span></div>' +
+        '<button type="button" class="tombol-garis kecil" data-aksi="ujiNotifikasi">Uji notifikasi</button></div></div>' +
         '<div class="tentang"><b>Tentang Simak</b><span>Pencatat rapat yang berjalan di laptop Anda. Versi ' + aman(keadaan.info.versi || '') + '.</span>' +
         '<span>Pembuat dan penulis aplikasi: <b>YSB.OAA</b></span></div>';
     } else if (bagian === 'tampilan') {
@@ -1929,6 +1931,10 @@
     },
     ulangiProses: function () {
       api.ulangi_proses(keadaan.rapat.id).then(function () { beriTahu('Dicoba lagi dari langkah yang belum selesai.'); return segarkan(); });
+    },
+    ujiNotifikasi: function (el) {
+      el.disabled = true;
+      api.uji_notifikasi().then(function (h) { el.disabled = false; beriTahu(h.pesan); });
     },
     lepaskanAI: function (el) {
       el.disabled = true;

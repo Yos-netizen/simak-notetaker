@@ -20,7 +20,7 @@ import threading
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from notula import ai_lokal, banding_mesin, perangkat, unduh, ekspor, glosarium, impor, lokasi, mesin_openvino, pengaturan, penyedia, putar
+from notula import ai_lokal, banding_mesin, identitas, perangkat, unduh, ekspor, glosarium, impor, lokasi, mesin_openvino, pengaturan, penyedia, putar
 from notula import kunci as brankas
 from notula.antrean import AKTIF, NAMA_LANGKAH, persen
 from notula import data_pindah, notulen_lengkap, transkrip_awan
@@ -38,7 +38,7 @@ from notula.template import ALIAS, ambil_template, daftar_template
 from notula.transkripsi import jam, jumlah_thread, teks_berlabel
 
 NAMA_APLIKASI = "Simak"
-VERSI = "0.12.0"
+VERSI = "0.13.0"
 BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
 # Token pembicara-1 sampai pembicara-8 di Design System Simak (terbaca di atas kartu dan stabilo);
 # diulang bila pembicara lebih dari delapan
@@ -67,23 +67,27 @@ PESAN_SELESAI = {"selesai": "Ringkasan siap", "tertahan": "Ringkasan tertahan: A
                  "gagal": "Proses rapat gagal"}
 
 SKRIP_PEMBERITAHUAN = """
-param($Judul, $Isi)
+$ErrorActionPreference = 'Stop'
 [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] > $null
 $t = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText02)
 $x = $t.GetElementsByTagName('text')
-$x.Item(0).AppendChild($t.CreateTextNode($Judul)) > $null
-$x.Item(1).AppendChild($t.CreateTextNode($Isi)) > $null
-$id = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe'
-[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($id).Show([Windows.UI.Notifications.ToastNotification]::new($t))
+$x.Item(0).AppendChild($t.CreateTextNode($env:SIMAK_JUDUL)) > $null
+$x.Item(1).AppendChild($t.CreateTextNode($env:SIMAK_ISI)) > $null
+[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($env:SIMAK_AUMID).Show([Windows.UI.Notifications.ToastNotification]::new($t))
 """
+ISI_RAHASIA = "Rapat bertanda Rahasia. Buka Simak untuk melihatnya."  # judul rapat Rahasia tidak boleh muncul di layar atau riwayat notifikasi
 
 
-def beri_tahu_windows(judul, isi):
-    """Pemberitahuan di pojok kanan bawah Windows (lewat PowerShell bawaan, tanpa paket tambahan)."""
+def beri_tahu_windows(judul, isi, popen=subprocess.Popen):
+    """Pemberitahuan di pojok kanan bawah Windows atas nama Simak (identitas di notula/identitas.py).
+
+    Teksnya dikirim lewat variabel lingkungan, bukan disisipkan ke baris perintah: judul rapat yang memuat spasi, tanda
+    kutip, atau karakter khusus PowerShell tidak boleh terpotong atau dijalankan sebagai perintah."""
+    kode = base64.b64encode(SKRIP_PEMBERITAHUAN.encode("utf-16-le")).decode("ascii")
     try:
-        subprocess.Popen(["powershell", "-NoProfile", "-WindowStyle", "Hidden", "-Command",
-                          "& {" + SKRIP_PEMBERITAHUAN + "}", f"Simak: {judul}", isi],
-                         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        popen(["powershell", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-EncodedCommand", kode],
+              env={**os.environ, "SIMAK_JUDUL": judul, "SIMAK_ISI": isi, "SIMAK_AUMID": identitas.AUMID},
+              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except OSError:
         pass  # pemberitahuan hanya tambahan; proses rapat tetap berjalan
 
@@ -317,6 +321,11 @@ class Jembatan:
             simpan.tutup()
         for rapat_id in tertahan:
             self._antrean.ulangi(rapat_id)
+
+    def uji_notifikasi(self):
+        """Satu pemberitahuan contoh, hanya bila pemakai menekan Uji notifikasi di Pengaturan."""
+        self._beri_tahu_windows("Notifikasi Simak berfungsi", "Beginilah Simak memberi tahu saat ringkasan selesai.")
+        return {"ok": True, "pesan": "Notifikasi uji dikirim ke Windows. Bila tidak muncul, periksa Pengaturan Windows > Sistem > Notifikasi dan mode Jangan ganggu."}
 
     def lepaskan_ai(self):
         """Tombol Lepaskan AI dari memori. Ditolak selama ada rapat yang sedang diproses."""
@@ -1362,7 +1371,7 @@ class Jembatan:
         if self._sudah_diberi_tahu.get(rapat_id) == kunci:
             return
         self._sudah_diberi_tahu[rapat_id] = kunci
-        self._beri_tahu_windows(PESAN_SELESAI[baris["status"]], r.judul)
+        self._beri_tahu_windows(PESAN_SELESAI[baris["status"]], ISI_RAHASIA if r.rahasia else r.judul)
 
     # Layanan AI awan: kunci hanya bisa ditulis dan ditanya "ada atau tidak", tidak pernah dibaca kembali
 

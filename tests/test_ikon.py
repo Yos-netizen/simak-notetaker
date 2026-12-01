@@ -65,6 +65,7 @@ def test_ico_di_repo_sama_dengan_hasil_pembuat_dari_svg(tmp_path):
     tujuan = tmp_path / "baru.ico"
     buat_ikon.main(tujuan)
     assert tujuan.read_bytes() == (TAMPILAN / "simak.ico").read_bytes(), "jalankan pemasang\\buat_ikon.py lagi"
+    assert (tmp_path / "simak-notifikasi.png").read_bytes() == (TAMPILAN / "simak-notifikasi.png").read_bytes()
 
 
 def test_gambar_kotak_teal_dengan_huruf_putih():

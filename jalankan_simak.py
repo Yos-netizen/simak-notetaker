@@ -145,6 +145,9 @@ def main(argv=None):
     if "--cek-paket" in argv:  # pemeriksaan mandiri versi terpasang, tanpa jendela
         from notula import cek_paket
         return cek_paket.jalankan(argv[argv.index("--cek-paket") + 1])
+    from notula import identitas
+
+    identitas.siapkan()  # nama dan ikon Simak untuk notifikasi dan taskbar; tidak pernah menghentikan aplikasi
     antrean = buat_antrean()
     antrean.mulai()  # pekerjaan yang terputus saat Simak terakhir ditutup dilanjutkan di sini
     jembatan = Jembatan(antrean=antrean, perekam=Perekam(), daftar_mikrofon=daftar_mikrofon,
