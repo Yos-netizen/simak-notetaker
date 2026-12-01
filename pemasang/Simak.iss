@@ -1,7 +1,9 @@
 ; Pemasang Simak. Dibangun lewat pemasang\bangun.ps1. Tanpa tanda tangan digital, jadi Windows menampilkan SmartScreen.
 ; Dipasang per pengguna (tanpa administrator). Data rapat ada di %LOCALAPPDATA%\Simak dan TIDAK dihapus oleh uninstaller.
 
-#define Versi "0.12.0"
+#define Versi "0.13.0"
+; Identitas Simak di Windows untuk notifikasi dan taskbar. Harus sama dengan AUMID di notula\identitas.py.
+#define Aumid "YSB.OAA.Simak"
 
 ; Komponen "mesin cepat" hanya ada bila OpenVINO ikut dibungkus (edisi ringkas tanpa OpenVINO tidak menampilkan pilihannya).
 #if DirExists(SourcePath + "hasil\Simak\_internal\openvino")
@@ -83,8 +85,12 @@ Source: "hasil\Simak\_internal\{#NamaFolderOV}\*"; DestDir: "{app}\_internal\{#N
 #endif
 
 [Icons]
-Name: "{autoprograms}\Simak"; Filename: "{app}\Simak.exe"
-Name: "{autodesktop}\Simak"; Filename: "{app}\Simak.exe"; Tasks: desktopicon
+Name: "{autoprograms}\Simak"; Filename: "{app}\Simak.exe"; AppUserModelID: "{#Aumid}"
+Name: "{autodesktop}\Simak"; Filename: "{app}\Simak.exe"; Tasks: desktopicon; AppUserModelID: "{#Aumid}"
+
+[Registry]
+; Nama tampilan notifikasi Simak. Aplikasi menambahkan ikonnya sendiri saat dibuka. Dihapus bersih saat Simak dihapus.
+Root: HKCU; Subkey: "Software\Classes\AppUserModelId\{#Aumid}"; ValueType: string; ValueName: "DisplayName"; ValueData: "Simak"; Flags: uninsdeletekey
 
 [Run]
 Filename: "{app}\Simak.exe"; Description: "Buka Simak"; Flags: nowait postinstall skipifsilent

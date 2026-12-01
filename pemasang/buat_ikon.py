@@ -169,7 +169,9 @@ def susun_ico(bingkai):
 def main(tujuan):
     bingkai = [(n, png(gambar(SVG, n))) for n in UKURAN]
     Path(tujuan).write_bytes(susun_ico(bingkai))
-    print(f"{tujuan}: {Path(tujuan).stat().st_size / 1024:.0f} KB, ukuran {UKURAN}")
+    notifikasi = Path(tujuan).with_name("simak-notifikasi.png")  # ikon di notifikasi Windows (IconUri, lihat notula\identitas.py)
+    notifikasi.write_bytes(png(gambar(SVG, 256)))
+    print(f"{tujuan}: {Path(tujuan).stat().st_size / 1024:.0f} KB, ukuran {UKURAN}; {notifikasi.name}")
 
 
 if __name__ == "__main__":
