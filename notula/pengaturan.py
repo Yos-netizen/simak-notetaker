@@ -13,7 +13,7 @@ BAWAAN = {
     "proses_otomatis": True,  # setelah Stop, rekaman langsung masuk antrean kerja
     "ukuran_huruf": "normal",  # teks bacaan: kecil, normal, besar
     "kepadatan": "nyaman",  # nyaman atau ringkas
-    "warna_aksen": "oranye",  # oranye, biru, hijau, hitam
+    "warna_aksen": "biru",  # biru (bawaan), teal, indigo, hitam (grafit), amber, oranye; hijau hanya pilihan lama
     "lebar_transkrip": "normal",  # normal atau lebar
     "gaya": "bersih",  # bersih (datar) atau gradien (satu warna aksen, gelap ke terang)
     "kurangi_efek": False,  # tanpa kabur, bayangan kartu, dan gerak

@@ -48,7 +48,7 @@
 
   function isiPengaturan() {
     atur.nama_pemilik = pemilik;
-    return { ok: true, nilai: Object.assign({ model_gemini: 'gemini-3.6-flash', ukuran_huruf: 'normal', kepadatan: 'nyaman', warna_aksen: 'oranye', lebar_transkrip: 'normal', gaya: 'bersih', kurangi_efek: false }, atur), awan: statusAwan(), kamus: kamus.slice(), folder_rekaman: 'data\\rekaman',
+    return { ok: true, nilai: Object.assign({ model_gemini: 'gemini-3.6-flash', ukuran_huruf: 'normal', kepadatan: 'nyaman', warna_aksen: 'biru', lebar_transkrip: 'normal', gaya: 'bersih', kurangi_efek: false }, atur), awan: statusAwan(), kamus: kamus.slice(), folder_rekaman: 'data\\rekaman',
       disk: diskPenuh ? { gb: 1.2, jam_rekam: 0, kurang: true } : { gb: 182.4, jam_rekam: 130, kurang: false },
       penyimpanan: { audio: audioLamaDibuang ? [] : [{ rapat_id: 1, judul: 'Persiapan PRK', tanggal: '23 Okt 2026', mb: 167.3 }],
         audio_mb: audioLamaDibuang ? 0 : 167.3, cadangan: { jumlah: 2, mb: 0.1, lebih: 0 }, sementara: { jumlah: sementaraMB ? 6 : 0, mb: sementaraMB } },
@@ -182,7 +182,7 @@
 
   var tanpaAudio = {};
   var baruSet = { 1: true };  // rapat 1 baru selesai dan belum dibuka: titik hijau di daftar
-  var catatanAwan = { 1: 'Gemini gagal (Kuota harian jalur gratis Gemini habis (20 permintaan per hari untuk gemini-3.6-flash). Coba lagi sekitar 17 jam 47 menit lagi.). Dipakai AI di laptop.' };
+  var catatanAwan = { 1: 'Gemini gagal (Kuota harian jalur gratis Gemini habis (20 permintaan per hari untuk gemini-3.6-flash). Coba lagi sekitar 17 jam 47 menit lagi). Dipakai AI di laptop.' };
 
   function rapat(id) {
     var r = RAPAT.filter(function (x) { return x.id === id; })[0];
@@ -280,12 +280,12 @@
 
   window.apiPratinjau = {
     // ?pratinjau=sambutan: sambutan pertama kali; ?pratinjau=aimati: Ollama mati sampai tombol Jalankan Ollama ditekan
-    info_aplikasi: function () { return janji({ nama: 'Simak', versi: '0.11.0', pemilik: pemilik, sambutan: sambutan, tema: atur.tema, tampilan: atur }); },
+    info_aplikasi: function () { return janji({ nama: 'Simak', versi: '0.12.0', pemilik: pemilik, sambutan: sambutan, tema: atur.tema, tampilan: atur }); },
     selesaikan_sambutan: function (baru) {
       if (!String(baru || '').trim()) return janji({ ok: false, pesan: 'Nama belum diisi.' });
       pemilik = String(baru).trim();
       sambutan = false;
-      return janji({ ok: true, nama: 'Simak', versi: '0.11.0', pemilik: pemilik, sambutan: false });
+      return janji({ ok: true, nama: 'Simak', versi: '0.12.0', pemilik: pemilik, sambutan: false });
     },
     mulai_coba_mikrofon: function () { mulaiCoba = Date.now(); return janji(tanpaMik ? { ok: false, pesan: 'Mikrofon tidak bisa dibuka.' } : { ok: true }); },
     level_coba_mikrofon: function () {

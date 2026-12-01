@@ -181,12 +181,12 @@ def test_mode_cepat_bawaan_mati_dan_bisa_diubah(jembatan):
 
 def test_pengaturan_tampilan_bawaan_valid_dan_tolak_nilai_asing(jembatan):
     t = jembatan.info_aplikasi()["tampilan"]
-    assert t == {"ukuran_huruf": "normal", "kepadatan": "nyaman", "warna_aksen": "oranye", "lebar_transkrip": "normal",
+    assert t == {"ukuran_huruf": "normal", "kepadatan": "nyaman", "warna_aksen": "biru", "lebar_transkrip": "normal",
                  "gaya": "bersih", "kurangi_efek": False}
-    h = jembatan.simpan_pengaturan({"warna_aksen": "biru", "gaya": "gradien", "ukuran_huruf": "besar", "kepadatan": "ringkas",
+    h = jembatan.simpan_pengaturan({"warna_aksen": "teal", "gaya": "gradien", "ukuran_huruf": "besar", "kepadatan": "ringkas",
                                     "lebar_transkrip": "lebar", "kurangi_efek": 1})
     assert h["ok"] and jembatan.info_aplikasi()["tampilan"] == {
-        "ukuran_huruf": "besar", "kepadatan": "ringkas", "warna_aksen": "biru", "lebar_transkrip": "lebar",
+        "ukuran_huruf": "besar", "kepadatan": "ringkas", "warna_aksen": "teal", "lebar_transkrip": "lebar",
         "gaya": "gradien", "kurangi_efek": True}
     for kunci, nilai in (("warna_aksen", "ungu"), ("gaya", "neon"), ("ukuran_huruf", "raksasa"), ("kepadatan", "padat")):
         assert jembatan.simpan_pengaturan({kunci: nilai})["ok"] is False
@@ -196,7 +196,7 @@ def test_nilai_tampilan_rusak_di_berkas_kembali_ke_bawaan(jembatan):
     from notula import pengaturan
     pengaturan.simpan({"warna_aksen": "<script>", "gaya": 5, "ukuran_huruf": None})
     t = jembatan.info_aplikasi()["tampilan"]
-    assert (t["warna_aksen"], t["gaya"], t["ukuran_huruf"]) == ("oranye", "bersih", "normal")
+    assert (t["warna_aksen"], t["gaya"], t["ukuran_huruf"]) == ("biru", "bersih", "normal")
 
 
 def test_kamus_lama_digabung_tanpa_menimpa_yang_sudah_ada(tmp_path):
