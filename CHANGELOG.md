@@ -6,7 +6,7 @@ Setiap versi ditulis dengan bahasa sehari-hari dulu, lalu rincian teknis di bagi
 
 ### Yang berubah, dengan bahasa awam
 
-- **Tampilan lebih rapi dan lega.** Judul halaman memakai huruf serif (Lora) yang lebih besar, sudut kartu dan tombol lebih tegas, dan ruang antarbagian lebih lapang. Tema gelap menjadi lebih hitam dan dalam. Warna oranye dipakai lebih hemat: catatan biasa kini berlatar netral, dan oranye hanya untuk tombol utama, pilihan aktif, dan hal yang butuh tindakan.
+- **Tampilan lebih rapi dan lega.** Judul halaman memakai huruf serif (Lora) yang lebih besar, sudut kartu dan tombol lebih tegas, dan ruang antarbagian lebih lapang. Catatan biasa kini berlatar netral, dan aksen warna dipakai hemat: hanya untuk tombol utama, pilihan aktif, dan hal yang butuh tindakan.
 - **Daftar tipe notulen lebih tenang.** Sembilan tombol oranye "Pilih tipe ini" menjadi tombol bergaris, dan label kategori memakai huruf biasa.
 - **Judul halaman tidak lagi berupa sapaan.** Beranda menampilkan "Rapat", dan beranda kosong menampilkan "Belum ada rapat".
 - **Perbaikan kalimat:** tanda titik dua yang nyasar di kotak penjelasan tipe, kalimat yang tersambung tanpa titik di Pengaturan, dan titik ganda pada catatan "Gemini gagal (...)." tidak muncul lagi.
@@ -20,7 +20,7 @@ Setiap versi ditulis dengan bahasa sehari-hari dulu, lalu rincian teknis di bagi
 - Huruf Lora (SIL OFL 1.1) dibundel di `notula/tampilan/huruf/`, dipakai lewat `--font-judul` hanya untuk `h1`.
 - Token sudut: kartu 8, sedang 8, tombol 6, chip 4 px. Semua `border-radius` tertulis langsung diganti token. Padding dirapikan ke kelipatan 4. Bobot 800 dihapus, sebagian judul 700 menjadi 600, dan label kapital berjarak lebar dihapus.
 - `.peringatan` kini netral; `.peringatan.penting` dipakai untuk galat, mikrofon, dan disk hampir penuh. `.pil` netral.
-- Tema gelap: `--kertas` #060607, `--kartu` #0E0E10, `--isian` #141416. Kontras dihitung: semua pasangan teks lolos 4,5 banding 1 dan batas komponen lolos 3 banding 1.
+- Tema gelap: `--kertas` #080A0F, `--kartu` #10131A, `--isian` #161A23 (grafit kebiruan). Kontras dihitung dan diuji otomatis: semua pasangan teks lolos 4,5 banding 1 dan batas komponen lolos 3 banding 1.
 - `AIGabungan._jatuh` membuang titik akhir alasan sebelum dibungkus tanda kurung (tes baru di `tests/test_penyedia.py`).
 - Tes baru `tests/test_tampilan_huruf.py`: berkas huruf yang dirujuk CSS harus ada dan berlisensi, dan sudut harus memakai token.
 - Logo: `simak-tanda.svg` jadi satu sumber. `pemasang/buat_ikon.py` kini menggambar SVG itu (kotak, lingkaran, dan path M/L/Q/Z) dengan numpy lalu menyusun `simak.ico` berukuran 16, 20, 24, 32, 40, 48, 64, 128, 256 (sebelumnya 16, 24, 32, 48, 64, 128, 256). Hasilnya diuji terhadap render Chromium (selisih rata-rata kurang dari 2,5 dari 255). Logo di aplikasi memuat `simak-tanda.svg` lewat `<img>`, tidak lagi gambar tertanam. `simak-tanda-garis.svg` kini versi satu warna tanpa kotak.
