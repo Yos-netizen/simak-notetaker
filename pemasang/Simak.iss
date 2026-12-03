@@ -1,7 +1,7 @@
 ; Pemasang Simak. Dibangun lewat pemasang\bangun.ps1. Tanpa tanda tangan digital, jadi Windows menampilkan SmartScreen.
 ; Dipasang per pengguna (tanpa administrator). Data rapat ada di %LOCALAPPDATA%\Simak dan TIDAK dihapus oleh uninstaller.
 
-#define Versi "0.13.0"
+#define Versi "0.13.1"
 ; Identitas Simak di Windows untuk notifikasi dan taskbar. Harus sama dengan AUMID di notula\identitas.py.
 #define Aumid "YSB.OAA.Simak"
 
@@ -44,6 +44,8 @@ WizardStyle=modern
 SetupIconFile=..\notula\tampilan\simak.ico
 UninstallDisplayIcon={app}\Simak.exe
 DisableProgramGroupPage=yes
+; Memberi tahu Windows bahwa ikon berubah, supaya pintasan dan taskbar memuat ulang ikon Simak yang baru
+ChangesAssociations=yes
 CloseApplications=yes
 RestartApplications=no
 UsePreviousAppDir=yes
