@@ -96,6 +96,7 @@ def pasang_jendela_mini(jembatan, jendela):
             on_top=True, frameless=True, easy_drag=False, background_color="#FFFFFF",
         )
         keadaan["mini"] = mini
+        pasang_ikon(mini, f"{NAMA_APLIKASI} mini")
         mini.events.closed += lambda: keadaan.update(mini=None)
         mini.events.loaded += lambda: letakkan("mini")
         jendela.minimize()
@@ -129,6 +130,18 @@ def pasang_penjaga_tutup(jembatan, jendela):
     jendela.events.closing += saat_menutup
 
 
+def pasang_ikon(jendela, judul):
+    """Pasang ikon Simak ke jendela begitu tampil dan sekali lagi setelah halaman termuat (Windows kadang
+    menimpa ikon jendela saat jendela dibentuk). Tidak pernah menghentikan aplikasi."""
+    from notula import identitas
+
+    def pasang():
+        identitas.pasang_ikon_jendela(judul)
+
+    jendela.events.shown += pasang
+    jendela.events.loaded += pasang
+
+
 def buat_antrean():
     """Antrean kerja dengan mesin sungguhan; model Whisper dan AI dibaca dari Pengaturan setiap kali dipakai."""
     return Antrean(
@@ -157,6 +170,7 @@ def main(argv=None):
     # Bila Ollama sudah berjalan: lanjutkan rapat yang tertahan dan muat model AI ke memori
     threading.Thread(target=jembatan._siapkan_ai, daemon=True).start()
     jendela = buat_jendela(jembatan)
+    pasang_ikon(jendela, NAMA_APLIKASI)
     pasang_jendela_mini(jembatan, jendela)
     pasang_penjaga_tutup(jembatan, jendela)
     try:

@@ -2,6 +2,21 @@
 
 Setiap versi ditulis dengan bahasa sehari-hari dulu, lalu rincian teknis di bagian "Teknis".
 
+## 0.13.1 (03-12-2026)
+
+### Yang berubah, dengan bahasa awam
+
+- **Ikon Simak di taskbar kini sama dengan ikon barunya.** Simak memasang ikon logo baru langsung ke jendelanya (jendela utama dan jendela mini), jadi tombol di taskbar, Alt+Tab, dan pojok jendela tidak lagi bergantung pada ikon lama yang tersimpan Windows.
+- Pemasang meminta Windows memuat ulang ikon saat Simak dipasang, supaya pintasan di Desktop dan Start Menu ikut berganti.
+- **Bila ikon lama masih tersisa:** ikon yang disematkan (pin) di taskbar menyimpan ikon lamanya. Lepas sematan (klik kanan, Lepas dari taskbar), buka Simak lagi, lalu sematkan ulang. Bila masih lama, jalankan `ie4uinit.exe -show` di jendela Perintah, lalu buka ulang Simak.
+
+### Teknis
+
+- `identitas.pasang_ikon_jendela(judul)`: mencari jendela berjudul itu, memuat `simak.ico` dengan ukuran besar dan kecil sesuai `GetSystemMetrics`, lalu mengirim `WM_SETICON`. Dipanggil dari `jalankan_simak.pasang_ikon` pada peristiwa `shown` dan `loaded` jendela utama dan mini. Tidak pernah melempar galat dan bernilai False di luar Windows.
+- Alasan: `webview.start` tidak memberi ikon pada jendela WinForms, sehingga ikon jendela mengikuti ikon `Simak.exe` (atau Python bila dijalankan dari kode). Ikon sebuah exe juga di-cache Windows per berkas.
+- `Simak.iss`: `ChangesAssociations=yes` agar pemasang memanggil `SHChangeNotify(SHCNE_ASSOCCHANGED)`. Tidak ada asosiasi berkas yang didaftarkan.
+- Tes baru di `tests/test_identitas.py` (pemanggilan `WM_SETICON` dengan `user32` palsu, pemuatan dari jalankan_simak, direktif pemasang).
+
 ## 0.13.0 (01-12-2026)
 
 ### Yang berubah, dengan bahasa awam

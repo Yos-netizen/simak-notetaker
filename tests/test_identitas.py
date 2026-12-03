@@ -190,3 +190,61 @@ def test_aplikasi_memanggil_siapkan_identitas_dan_tampilan_punya_tombol_uji():
     assert "identitas.siapkan()" in mulai and mulai.index("--cek-paket") < mulai.index("identitas.siapkan()")
     js = (AKAR / "notula" / "tampilan" / "aplikasi.js").read_text(encoding="utf-8")
     assert 'data-aksi="ujiNotifikasi"' in js and "api.uji_notifikasi()" in js
+
+
+class User32Palsu:
+    """Pengganti user32: mencatat ukuran yang dimuat dan pesan yang dikirim ke jendela."""
+
+    def __init__(self, jendela=1234, gagal_muat=False):
+        self.jendela, self.gagal_muat = jendela, gagal_muat
+        self.dimuat, self.pesan = [], []
+
+    def FindWindowW(self, kelas, judul):
+        self.judul = judul
+        return self.jendela
+
+    def GetSystemMetrics(self, indeks):
+        return {identitas.SM_CXICON: 48, identitas.SM_CYICON: 48, identitas.SM_CXSMICON: 24, identitas.SM_CYSMICON: 24}[indeks]
+
+    def LoadImageW(self, instans, berkas, jenis, lebar, tinggi, bendera):
+        if self.gagal_muat:
+            return 0
+        self.dimuat.append((berkas, jenis, lebar, tinggi, bendera))
+        return 1000 + lebar
+
+    def SendMessageW(self, hwnd, pesan, wparam, lparam):
+        self.pesan.append((hwnd, pesan, wparam, lparam))
+
+
+def test_ikon_jendela_besar_dan_kecil_dipasang_dari_ico_aplikasi():
+    u = User32Palsu()
+    assert identitas.pasang_ikon_jendela("Simak", user32=u) is True
+    assert u.judul == "Simak"
+    assert [(d[2], d[3]) for d in u.dimuat] == [(48, 48), (24, 24)]
+    assert all(d[0].endswith("simak.ico") and d[1] == identitas.IMAGE_ICON and d[4] == identitas.LR_LOADFROMFILE for d in u.dimuat)
+    assert u.pesan == [(1234, 0x0080, identitas.ICON_BESAR, 1048), (1234, 0x0080, identitas.ICON_KECIL, 1024)]
+    assert identitas.berkas_ikon_aplikasi().exists()
+
+
+def test_ikon_jendela_false_bila_jendela_belum_ada_atau_ikon_gagal_dimuat():
+    assert identitas.pasang_ikon_jendela("Simak", user32=User32Palsu(jendela=0)) is False
+    gagal = User32Palsu(gagal_muat=True)
+    assert identitas.pasang_ikon_jendela("Simak", user32=gagal) is False and gagal.pesan == []
+
+    class Rusak(User32Palsu):
+        def FindWindowW(self, kelas, judul):
+            raise OSError("user32 tidak tersedia")
+
+    assert identitas.pasang_ikon_jendela("Simak", user32=Rusak()) is False
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="khusus mesin selain Windows")
+def test_ikon_jendela_false_di_luar_windows():
+    assert identitas.pasang_ikon_jendela("Simak") is False
+
+
+def test_aplikasi_memasang_ikon_ke_jendela_utama_dan_mini_dan_pemasang_menyegarkan_ikon():
+    mulai = (AKAR / "jalankan_simak.py").read_text(encoding="utf-8")
+    assert "pasang_ikon(jendela, NAMA_APLIKASI)" in mulai and 'pasang_ikon(mini, f"{NAMA_APLIKASI} mini")' in mulai
+    assert "events.shown += pasang" in mulai and "events.loaded += pasang" in mulai
+    assert re.search(r"^ChangesAssociations=yes$", ISS, flags=re.M)
