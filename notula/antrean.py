@@ -15,6 +15,7 @@ Status satu rapat di antrean:
 """
 
 import threading
+import time
 import traceback
 
 from notula import pengaturan
@@ -227,7 +228,16 @@ class Antrean:
         transkriptor = self.buat_transkriptor()
         if simpan.ambil_rapat(rapat_id).rahasia and hasattr(transkriptor, "hanya_lokal"):
             transkriptor.hanya_lokal()  # rapat Rahasia: suara tidak pernah ke awan
+        # Mesin yang akan dipakai ditulis sebelum mulai, supaya kartu proses menyebut yang benar selama berjalan
+        awal_awan = bool(getattr(transkriptor, "memakai_awan", False))
+        nama_awan = getattr(transkriptor, "nama_layanan", "") if awal_awan else ""
+        simpan.perbarui_antrean(rapat_id, hasil={"mesin_transkrip": {"mesin": "awan" if awal_awan else "lokal", "nama": nama_awan}})
+        mulai = time.monotonic()
         transkriptor.transkrip_rapat(simpan, rapat_id, kemajuan=kemajuan, batal=batal)
+        # Waktu dinding (kedua jalur berjalan bersamaan, jadi tidak dijumlah) dan mesin yang benar-benar mengerjakan
+        simpan.perbarui_antrean(rapat_id, hasil={
+            "detik_transkrip": round(time.monotonic() - mulai),
+            "mesin_transkrip": {"mesin": self._mesin_akhir(transkriptor, awal_awan), "nama": nama_awan}})
         catatan = getattr(transkriptor, "catatan_awan", "")
         if catatan:
             simpan.perbarui_antrean(rapat_id, hasil={"catatan_awan": catatan})
@@ -238,6 +248,17 @@ class Antrean:
         if tidak_muat:
             simpan.perbarui_antrean(rapat_id, hasil={"petunjuk_tidak_muat": len(tidak_muat)})
 
+    @staticmethod
+    def _mesin_akhir(transkriptor, awal_awan):
+        """'awan', 'lokal', 'cadangan' (awan gagal, semuanya dikerjakan Whisper) atau 'sebagian' (awan lalu pindah di tengah jalan)."""
+        if not awal_awan:
+            return "lokal"
+        kerja = (getattr(transkriptor, "ringkasan_kerja", None) or {}).values()
+        awan = sum(j.get("potongan_awan", 0) for j in kerja)
+        if not getattr(transkriptor, "catatan_awan", ""):
+            return "awan"
+        return "sebagian" if awan > 0 else "cadangan"
+
     def _langkah_pisah(self, simpan, rapat_id):
         kemajuan, batal = self._pengamat(simpan, rapat_id)
         self._periksa_batal(batal)
@@ -246,6 +267,10 @@ class Antrean:
         rapat = simpan.ambil_rapat(rapat_id)
         jenis = rapat.jenis or JENIS_CAMPURAN
         self.buat_pemisah().pisahkan_rapat(simpan, rapat_id, jenis)
+        try:  # tebakan nama dari isi transkrip: tambahan, tidak boleh menggagalkan proses
+            simpan.tebak_nama(rapat_id)
+        except Exception:
+            traceback.print_exc()
         kemajuan(1.0)
 
     def _langkah_ringkas(self, simpan, rapat_id):

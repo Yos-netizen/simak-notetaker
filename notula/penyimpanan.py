@@ -315,6 +315,44 @@ class Penyimpanan:
             self.db.executemany("INSERT INTO sidik_pembicara (rapat_id, label, sidik) VALUES (?, ?, ?)",
                                 [(rapat_id, label, np.asarray(v, dtype="<f4").tobytes()) for label, v in sidik.items()])
 
+    # Tebakan nama dari isi transkrip (lihat tebak_nama.py)
+
+    def simpan_tebakan(self, rapat_id, tebakan):
+        """Ganti tebakan yang belum diputuskan dengan hasil baru. Tebakan yang sudah diabaikan pemakai tidak muncul lagi
+        selama nama dan labelnya sama."""
+        diabaikan = {(l, n) for l, n in self.db.execute(
+            "SELECT label, nama FROM tebakan_nama WHERE rapat_id = ? AND status = 'diabaikan'", (rapat_id,))}
+        with self.db:
+            self.db.execute("DELETE FROM tebakan_nama WHERE rapat_id = ?", (rapat_id,))
+            self.db.executemany(
+                "INSERT INTO tebakan_nama (rapat_id, label, nama, sumber, bukti, waktu, yakin, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                [(rapat_id, t.label, t.nama, t.sumber, t.bukti, t.waktu, t.yakin,
+                  "diabaikan" if (t.label, t.nama) in diabaikan else "baru") for t in tebakan])
+
+    def ambil_tebakan(self, rapat_id):
+        """{label: dict} tebakan yang belum diabaikan dan labelnya belum bernama."""
+        sudah = self.daftar_nama(rapat_id)
+        kolom = ("label", "nama", "sumber", "bukti", "waktu", "yakin")
+        return {b[0]: dict(zip(kolom, b)) for b in self.db.execute(
+            f"SELECT {', '.join(kolom)} FROM tebakan_nama WHERE rapat_id = ? AND status = 'baru' ORDER BY waktu", (rapat_id,))
+            if b[0] not in sudah}
+
+    def abaikan_tebakan(self, rapat_id, label):
+        with self.db:
+            self.db.execute("UPDATE tebakan_nama SET status = 'diabaikan' WHERE rapat_id = ? AND label = ?", (rapat_id, label))
+
+    def semua_nama(self):
+        """Nama yang pernah diberikan pemakai di rapat mana pun (bahan pengenal nama tanpa sapaan)."""
+        return [b[0] for b in self.db.execute("SELECT DISTINCT nama FROM nama_pembicara")]
+
+    def tebak_nama(self, rapat_id):
+        """Tebak nama label yang belum bernama dari isi transkrip, simpan, dan kembalikan jumlahnya."""
+        from notula.tebak_nama import tebak
+
+        hasil = tebak(self.ambil_segmen(rapat_id), sudah_nama=self.daftar_nama(rapat_id), dikenal=self.semua_nama())
+        self.simpan_tebakan(rapat_id, hasil)
+        return len(self.ambil_tebakan(rapat_id))
+
     def saran_nama(self, rapat_id, ambang=AMBANG_SARAN, selisih=SELISIH_SARAN):
         """{label: (nama, kemiripan)} untuk label yang belum bernama, dari nama yang pernah diberikan di rapat lain.
 

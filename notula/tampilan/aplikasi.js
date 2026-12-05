@@ -1137,7 +1137,9 @@
     return chip +
       '<div class="status-periksa">' + status +
       (ring.diubah ? '<span class="lencana disunting" title="Ringkasan ini sudah diubah dari hasil asli AI">Disunting ' + aman(waktuUbah(ring.diubah)) + '</span>' : '') +
-      '<span class="keterangan">' + aman(ring.sumber) + '. Klik waktu untuk melihat kalimat aslinya.</span>' +
+      '<span class="keterangan">' + aman(ring.sumber) + (ring.lama ? ', ' + aman(ring.lama) : '') + '.' +
+        (r.transkrip_info ? ' Transkrip: ' + aman(r.transkrip_info.label) + (r.transkrip_info.lama ? ', ' + aman(r.transkrip_info.lama) : '') + '.' : '') +
+        ' Klik waktu untuk melihat kalimat aslinya.</span>' +
       '<span class="aksi-ringkasan">' +
       (menyunting ? '' :
         '<button type="button" class="tombol-kecil" data-aksi="mulaiSunting" title="Ubah teks ringkasan sendiri. Versi lama tersimpan di Riwayat.">Sunting</button>' +
@@ -1150,6 +1152,8 @@
       (r.catatan_awan ? '<div class="peringatan dengan-tutup"><span><b>Catatan AI awan.</b> ' + aman(r.catatan_awan) +
         (r.bab.length ? '' : ' Bab rapat belum dibuat; tekan Buat ulang bila ingin mencobanya lagi.') + '</span>' +
         '<button type="button" class="tutup-peringatan" data-aksi="tutupCatatanAwan" aria-label="Tutup catatan ini" title="Tutup">&times;</button></div>' : '') +
+      (jumlahTebakan(r) ? '<div class="peringatan" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span><b>Simak menebak nama ' + jumlahTebakan(r) +
+        ' pembicara</b> dari isi pembicaraan. Periksa dulu sebelum dipakai.</span><button type="button" class="tombol-garis kecil" data-aksi="tab" data-tab="pembicara">Lihat tebakan</button></div>' : '') +
       gambarBab(r) +
       (menyunting ? gambarEditor() :
         '<div class="muncul" style="display:flex;flex-direction:column;gap:16px">' +
@@ -1240,8 +1244,12 @@
   // Antrean kerja: belum diproses, sedang diproses, tertahan atau gagal
 
   var JENIS = [['online', 'Online (Zoom, Meet, Teams)'], ['tatap_muka', 'Tatap muka'], ['campuran', 'Campuran']];
-  var LANGKAH_PROSES = [['transkrip', 'Mentranskrip suara (Whisper, di laptop)'], ['pisah', 'Memisahkan pembicara'],
-    ['ringkas', 'Membuat ringkasan dengan template yang disarankan']];
+  // Label langkah transkrip mengikuti mesin yang benar-benar dipakai (dicatat antrean); rapat lama tanpa catatan tidak ditebak
+  function langkahProses(p) {
+    var mesin = p && p.mesin_transkrip;
+    return [['transkrip', 'Mentranskrip suara' + (mesin ? ' (' + mesin + ')' : '')], ['pisah', 'Memisahkan pembicara'],
+      ['ringkas', 'Membuat ringkasan dengan template yang disarankan']];
+  }
 
   function gambarBelumDiproses(r) {
     if (!r.bisa_diproses) {
@@ -1249,8 +1257,9 @@
     }
     var jenis = keadaan.jenisProses || r.jenis || 'campuran';
     return '<div class="belum-dibuat muncul"><b style="font-size:16px">Rekaman ini belum diproses</b>' +
-      '<span>Simak akan mentranskrip, memisahkan pembicara, lalu membuat ringkasan. ' + (keadaan.awanAktif
-          ? 'Transkrip dan pemisahan pembicara di laptop ini; ringkasan memakai ' + aman(keadaan.awanNama || 'layanan awan') + ' (awan), kecuali rapat Rahasia.'
+      '<span>Simak akan mentranskrip, memisahkan pembicara, lalu membuat ringkasan. ' + (keadaan.awanAktif || keadaan.suaraNama
+          ? 'Pemisahan pembicara di laptop ini; transkrip ' + (keadaan.suaraNama ? 'lewat ' + aman(keadaan.suaraNama) + ' (awan)' : 'di laptop ini') +
+            '; ringkasan ' + (keadaan.awanAktif ? 'memakai ' + aman(keadaan.awanNama || 'layanan awan') + ' (awan)' : 'di laptop ini') + ', kecuali rapat Rahasia.'
           : 'Semuanya di laptop ini, berjalan sendiri satu per satu.') + '</span>' +
       '<span class="keterangan" style="font-weight:600">Jenis rapat (membantu memisahkan pembicara)</span>' +
       '<div class="chip-template" role="radiogroup" aria-label="Jenis rapat">' + JENIS.map(function (j) {
@@ -1262,6 +1271,7 @@
 
   function gambarSedangDiproses(r) {
     var p = r.proses;
+    var LANGKAH_PROSES = langkahProses(p);
     var urutan = LANGKAH_PROSES.map(function (l) { return l[0]; });
     var posisi = urutan.indexOf(p.langkah);
     var eta = sisaWaktu(r);
@@ -1303,15 +1313,78 @@
       '<div style="display:flex;gap:8px;flex-wrap:wrap">' + tombol + '</div></div>';
   }
 
+  // Peta pikiran: dihitung di laptop dari bab, pembicara, dan ringkasan; gambarnya SVG berlatar putih (sama di layar dan PNG)
+  function gambarPeta(r) {
+    if (!r.ada_transkrip) return '<div class="belum-dibuat">Peta pikiran dibuat sesudah rekaman ditranskrip.</div>';
+    // Tanda bahan peta: berubah bila ringkasan, bab, atau nama pembicara berubah, sehingga peta lama tidak bertahan
+    var ring = keadaan.ringkasan;
+    var tanda = [r.id, keadaan.template, ring && ring.ada ? (ring.isi || '').length + ':' + (ring.diubah || '') : '-',
+      JSON.stringify(r.bab || []), (r.peserta || []).map(function (x) { return x.nama || x.label; }).join('|')].join('#');
+    var p = keadaan.peta;
+    if (!p || p.tanda !== tanda) {
+      if (!keadaan.petaMuat || keadaan.petaMuat !== tanda) {
+        keadaan.petaMuat = tanda;
+        var id = r.id, kode = keadaan.template;
+        api.peta_pikiran(id, kode).then(function (h) {
+          if (keadaan.petaMuat === tanda) keadaan.petaMuat = false;
+          keadaan.peta = Object.assign({ id: id, kode: kode, tanda: tanda }, h);
+          if (keadaan.tab === 'peta') gambarUtama();
+        }).catch(function () {
+          if (keadaan.petaMuat === tanda) keadaan.petaMuat = false;
+          keadaan.peta = { id: id, kode: kode, tanda: tanda, ada: false, galat: true };
+          if (keadaan.tab === 'peta') gambarUtama();
+        });
+      }
+      return '<div class="memuat">Menyusun peta…</div>';
+    }
+    if (p.galat) return '<div class="belum-dibuat">Peta belum bisa disusun. Tutup rapat ini lalu buka lagi.</div>';
+    if (!p.ada) return '<div class="belum-dibuat">Belum ada bahan untuk peta. Peta disusun dari bab rapat dan ringkasan; buat ringkasan dulu di tab Ringkasan.</div>';
+    return '<div class="muncul" style="display:flex;flex-direction:column;gap:12px">' +
+      '<div class="saran-nama" style="margin-left:0"><span>Peta dari ' + p.cabang + ' topik, disusun dari bab rapat, siapa yang bicara, dan ringkasan. Tanpa AI tambahan.</span>' +
+      '<button type="button" class="tombol-garis kecil" data-aksi="simpanPeta" data-format="png">Simpan gambar (PNG)</button>' +
+      '<button type="button" class="tombol-garis kecil" data-aksi="simpanPeta" data-format="md">Simpan teks (Markdown)</button></div>' +
+      '<div class="peta-bungkus" tabindex="0" aria-label="Peta pikiran, bisa digulir">' + p.svg + '</div></div>';
+  }
+
+  // SVG diubah menjadi PNG di tampilan (kanvas), lalu dikirim ke Python untuk disimpan lewat dialog Windows
+  function svgKePng(svg, lebar, tinggi) {
+    return new Promise(function (selesai, gagal) {
+      var gambar = new Image();
+      gambar.onload = function () {
+        var skala = 2, kanvas = document.createElement('canvas');
+        kanvas.width = lebar * skala; kanvas.height = tinggi * skala;
+        var c = kanvas.getContext('2d');
+        c.fillStyle = '#FFFFFF'; c.fillRect(0, 0, kanvas.width, kanvas.height);
+        c.drawImage(gambar, 0, 0, kanvas.width, kanvas.height);
+        selesai(kanvas.toDataURL('image/png').split(',')[1]);
+      };
+      gambar.onerror = function () { gagal(new Error('gambar')); };
+      gambar.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    });
+  }
+
+  var SUMBER_TEBAKAN = { panggil: 'dipersilakan bicara', terima_kasih: 'diberi ucapan terima kasih sesudah bicara', perkenalan: 'memperkenalkan diri' };
+
+  function jumlahTebakan(r) {
+    return (r.peserta || []).filter(function (p) { return p.tebakan && p.nama === p.label; }).length;
+  }
+
   function gambarPembicara(r) {
     if (!r.peserta.length) return '<div class="belum-dibuat">Belum ada pembicara: rekaman ini belum ditranskrip.</div>';
     return '<div class="panel-pembicara muncul">' +
       '<span class="keterangan" style="font-weight:600">Nama pembicara (berlaku untuk transkrip dan ringkasan berikutnya)</span>' +
+      '<div class="saran-nama" style="margin-left:0"><span>Simak menebak nama dari isi pembicaraan, misalnya saat seseorang dipersilakan bicara atau memperkenalkan diri. Tebakan hanya dipasang bila Anda setuju.</span>' +
+      '<button type="button" class="tombol-garis kecil" data-aksi="tebakNama">Tebak ulang nama</button></div>' +
       r.peserta.map(function (p, i) {
         return '<div class="baris-nama"><span class="inisial" style="background:' + p.warna + '">' + aman(p.inisial) + '</span>' +
           '<label for="nama' + i + '">' + aman(p.label) + '</label>' +
           '<input id="nama' + i + '" value="' + aman(p.nama === p.label ? '' : p.nama) + '" placeholder="' + aman(p.label) + '" data-masukan="nama" data-label="' + aman(p.label) + '">' +
           '<span class="keterangan">' + p.jumlah + ' kalimat</span></div>' +
+          (p.tebakan && p.nama === p.label
+            ? '<div class="saran-nama"><span>Simak menebak <b>' + aman(p.tebakan.nama) + '</b> (' + aman(SUMBER_TEBAKAN[p.tebakan.sumber] || p.tebakan.sumber) +
+              ' pukul ' + aman(p.tebakan.jam) + ': "' + aman(p.tebakan.bukti) + '")</span>' +
+              '<button type="button" class="tombol-garis kecil" data-aksi="pakaiSaran" data-label="' + aman(p.label) + '" data-nama="' + aman(p.tebakan.nama) + '">Pakai nama ini</button>' +
+              '<button type="button" class="tombol-garis kecil" data-aksi="abaikanTebakan" data-label="' + aman(p.label) + '">Abaikan</button></div>' : '') +
           (p.saran && p.nama === p.label
             ? '<div class="saran-nama"><span>Mungkin <b>' + aman(p.saran.nama) + '</b> (' + p.saran.persen + '% mirip suaranya di rapat lain)</span>' +
               '<button type="button" class="tombol-garis kecil" data-aksi="pakaiSaran" data-label="' + aman(p.label) + '" data-nama="' + aman(p.saran.nama) + '">Pakai nama ini</button></div>' : '');
@@ -1533,8 +1606,9 @@
     html += '<div class="isi-rapat"><section class="kolom-utama">' + gambarProsesTerhenti(r) +
       '<div class="tab" role="tablist">' +
       '<button type="button" role="tab" aria-selected="' + (keadaan.tab === 'ringkasan') + '" class="' + (keadaan.tab === 'ringkasan' ? 'aktif' : '') + '" data-aksi="tab" data-tab="ringkasan">Ringkasan</button>' +
-      '<button type="button" role="tab" aria-selected="' + (keadaan.tab === 'pembicara') + '" class="' + (keadaan.tab === 'pembicara' ? 'aktif' : '') + '" data-aksi="tab" data-tab="pembicara">Pembicara</button></div>' +
-      (keadaan.tab === 'ringkasan' ? gambarRingkasan(r) : gambarPembicara(r)) +
+      '<button type="button" role="tab" aria-selected="' + (keadaan.tab === 'pembicara') + '" class="' + (keadaan.tab === 'pembicara' ? 'aktif' : '') + '" data-aksi="tab" data-tab="pembicara">Pembicara</button>' +
+      '<button type="button" role="tab" aria-selected="' + (keadaan.tab === 'peta') + '" class="' + (keadaan.tab === 'peta' ? 'aktif' : '') + '" data-aksi="tab" data-tab="peta">Peta pikiran</button></div>' +
+      (keadaan.tab === 'ringkasan' ? gambarRingkasan(r) : (keadaan.tab === 'peta' ? gambarPeta(r) : gambarPembicara(r))) +
       '</section>' +
       (keadaan.transkripBuka && r.ada_transkrip ? gambarTranskrip(r) : '') +
       '</div></div>';
@@ -2052,6 +2126,31 @@
       });
     },
     tutupModal: function () { keadaan.modal = null; gambarModal(); },
+    simpanPeta: function (el) {
+      var r = keadaan.rapat, p = keadaan.peta, format = el.dataset.format;
+      if (!r || !p || !p.ada) return;
+      var kirim = function (png) {
+        return api.simpan_peta(r.id, keadaan.template, format, png).then(function (h) {
+          if (h.ok) beriTahu('Peta disimpan: ' + h.nama);
+          else if (!h.batal) beriTahu(h.pesan || 'Peta tidak bisa disimpan.');
+        });
+      };
+      if (format === 'png') svgKePng(p.svg, p.lebar, p.tinggi).then(kirim, function () { beriTahu('Gambar peta tidak bisa dibuat. Coba simpan sebagai teks.'); });
+      else kirim(null);
+    },
+    abaikanTebakan: function (el) {
+      var r = keadaan.rapat;
+      api.abaikan_tebakan(r.id, el.dataset.label).then(function (baru) { keadaan.rapat = baru; gambarUtama(); });
+    },
+    tebakNama: function () {
+      var r = keadaan.rapat;
+      api.tebak_nama(r.id).then(function (baru) {
+        keadaan.rapat = baru;
+        gambarUtama();
+        var n = jumlahTebakan(baru);
+        beriTahu(n ? 'Simak menebak nama ' + n + ' pembicara. Periksa dulu sebelum dipakai.' : 'Belum ada nama yang bisa ditebak dari isi pembicaraan.');
+      });
+    },
     pakaiSaran: function (el) {
       var r = keadaan.rapat;
       api.atur_nama(r.id, el.dataset.label, el.dataset.nama).then(function (baru) {

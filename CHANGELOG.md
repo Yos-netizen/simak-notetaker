@@ -2,6 +2,20 @@
 
 Setiap versi ditulis dengan bahasa sehari-hari dulu, lalu rincian teknis di bagian "Teknis".
 
+## 0.15.0 (05-12-2026)
+
+### Yang berubah, dengan bahasa awam
+
+- **Keterangan mesin transkrip dan lamanya.** Di samping keterangan ringkasan kini tertulis transkrip dikerjakan oleh Deepgram (awan) atau Whisper (laptop), berapa lama, dan bila Deepgram gagal lalu dialihkan ke laptop. Sebelumnya hasil Deepgram salah ditulis sebagai Whisper.
+- **Simak menebak nama pembicara.** Dari isi percakapan: orang dipersilakan bicara dengan menyebut namanya, terima kasih sesudah bicara, atau memperkenalkan diri. Tebakan muncul beserta kutipan buktinya, tidak pernah dipasang sendiri; Yos memilih Pakai atau Abaikan, atau minta Simak menebak ulang. Dihitung di laptop tanpa AI, aman untuk rapat Rahasia.
+- **Peta pikiran pembicaraan.** Tab baru "Peta pikiran" menyusun topik rapat, siapa yang bicara, keputusan, dan tindak lanjut. Bisa disimpan sebagai gambar PNG atau teks Markdown. Tanpa AI tambahan.
+
+### Teknis
+
+- Database versi 7: tabel `tebakan_nama`. Cadangan otomatis sebelum migrasi.
+- Modul baru `notula/tebak_nama.py` dan `notula/mindmap.py`; antrean mencatat `mesin_transkrip` dan `detik_transkrip`.
+- Tes baru: `test_label_mesin`, `test_tebak_nama`, `test_tebakan_simpan`, `test_mindmap`.
+
 ## 0.14.0 (05-12-2026)
 
 ### Yang berubah, dengan bahasa awam
