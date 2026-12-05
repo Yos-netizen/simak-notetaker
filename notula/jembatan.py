@@ -38,7 +38,7 @@ from notula.template import ALIAS, ambil_template, daftar_template
 from notula.transkripsi import jam, jumlah_thread, teks_berlabel
 
 NAMA_APLIKASI = "Simak"
-VERSI = "0.13.0"
+VERSI = "0.14.0"
 BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
 # Token pembicara-1 sampai pembicara-8 di Design System Simak (terbaca di atas kartu dan stabilo);
 # diulang bila pembicara lebih dari delapan

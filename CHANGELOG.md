@@ -2,6 +2,19 @@
 
 Setiap versi ditulis dengan bahasa sehari-hari dulu, lalu rincian teknis di bagian "Teknis".
 
+## 0.14.0 (05-12-2026)
+
+### Yang berubah, dengan bahasa awam
+
+- **Transkrip lewat Deepgram** sebagai pilihan baru di Pengaturan > AI dan transkrip, bagian Transkrip suara. Deepgram hanya membuat transkrip; ringkasan tetap lewat penyedia ringkasan Simak. Kuncinya dimasukkan langsung di bagian itu, dan ada pilihan bahasa rapat (Indonesia atau Campur bahasa). Simak meminta Deepgram tidak menyimpan suara dan tidak memakainya melatih model. Rapat Rahasia tidak pernah dikirim, dan bila layanan gagal transkrip dikerjakan di laptop. Whisper di laptop tetap bawaan.
+- **Perbaikan:** dua kolom kunci di Pengaturan tidak lagi bisa tertukar.
+- **Keamanan:** bila layanan transkrip mengalihkan permintaan ke alamat lain, kunci tidak ikut terkirim (berlaku juga untuk Groq dan OpenAI).
+
+### Teknis
+
+- `TranskriptorDeepgram` di `notula/transkrip_awan.py` (Nova-3, `/v1/listen`, `smart_format`, `utterances`, `keyterm` dari glosarium, `mip_opt_out=true` selalu). `_PEMBUKA` dengan `_TanpaPengalihan` menolak redirect. `LAYANAN_SUARA` di `layanan.py`, pengaturan `bahasa_deepgram`.
+- Tes baru `tests/test_deepgram.py` (server tiruan).
+
 ## 0.13.0 (01-12-2026)
 
 ### Yang berubah, dengan bahasa awam
