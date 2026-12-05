@@ -6,7 +6,10 @@ tertangkap mikrofon; segmen mikrofon yang isinya sama dengan segmen sistem pada 
 yang sama dianggap gema dan dibuang.
 """
 
+import hashlib
 import os
+import threading
+import time
 from pathlib import Path
 
 from rapidfuzz import fuzz
@@ -14,6 +17,7 @@ from rapidfuzz import fuzz
 from notula import lokasi, mesin_openvino, pengaturan
 from notula.glosarium import FILE_GLOSARIUM, baca_glosarium, pilih_petunjuk, urutkan_menurut_frekuensi
 from notula.penyimpanan import Segmen
+from notula.titik_simpan import TitikSimpan
 from notula.unduh import PESAN_BELUM_ADA, ModelBelumAda
 from notula.perekam import NAMA_MIKROFON, NAMA_SISTEM, berkas_audio
 
@@ -80,6 +84,9 @@ class Transkriptor:
         self.petunjuk_tidak_muat = []  # istilah yang tidak muat di batas Whisper, untuk peringatan
         self.mesin_aktif = "cpu"  # mesin yang dipakai pada transkrip terakhir: "cpu", "openvino-gpu", atau "openvino-cpu"
         self.catatan_mesin = ""  # pesan untuk pemakai bila mesin pilihan tidak siap atau gagal lalu jatuh ke CPU
+        self.ringkasan_kerja = {}  # per jalur: detik, dan asal hasilnya; untuk laporan dan pengukuran
+        self._titik = None  # TitikSimpan rapat yang sedang dikerjakan
+        self._kunci_model = threading.Lock()  # dua jalur yang berjalan bersamaan tidak boleh memuat model dua kali
         self._model = None
         self._mesin_ov = None
         self._perangkat_ov = None
@@ -102,11 +109,13 @@ class Transkriptor:
     @property
     def model(self):
         if self._model is None:
-            if not (self.folder_model / "model.bin").exists():
-                raise ModelBelumAda(PESAN_BELUM_ADA)
-            from faster_whisper import WhisperModel
+            with self._kunci_model:
+                if self._model is None:
+                    if not (self.folder_model / "model.bin").exists():
+                        raise ModelBelumAda(PESAN_BELUM_ADA)
+                    from faster_whisper import WhisperModel
 
-            self._model = WhisperModel(str(self.folder_model), device="cpu", compute_type="int8", cpu_threads=jumlah_thread())
+                    self._model = WhisperModel(str(self.folder_model), device="cpu", compute_type="int8", cpu_threads=jumlah_thread())
         return self._model
 
     def _mesin_cepat(self):
@@ -184,8 +193,53 @@ class Transkriptor:
             kemajuan(1.0)
         return hasil
 
+    def sidik_petunjuk(self):
+        """Ciri kata petunjuk: berubah bila glosarium disunting, supaya hasil lama tidak dipakai untuk kamus yang baru."""
+        if self.petunjuk is not None:
+            return "p" + hashlib.sha1(self.petunjuk.encode("utf-8")).hexdigest()[:12]
+        try:
+            st = FILE_GLOSARIUM.stat()
+        except OSError:
+            return "tanpa-glosarium"
+        return f"g{st.st_size}:{st.st_mtime_ns}"
+
+    def identitas_titik(self):
+        """Pengenal mesin dan pengaturan yang memengaruhi hasil. Titik simpan hanya dipakai bila ini sama."""
+        atur = pengaturan.baca()
+        return (f"lokal:{self.nama_model}:{self.bahasa}:{atur.get('mesin_transkrip', 'cpu')}:"
+                f"{int(bool(atur.get('mode_cepat')))}:{self.sidik_petunjuk()}")
+
+    def _jalur_dengan_titik(self, path, sumber, pembicara, lapor, batal):
+        """Transkrip satu jalur, atau ambil hasilnya dari titik simpan bila jalur ini sudah selesai sebelumnya."""
+        mulai = time.monotonic()
+        tersimpan = self._titik.ambil_jalur(sumber, path, pembicara) if self._titik else None
+        if tersimpan is not None:
+            lapor(1.0)
+            self.ringkasan_kerja[sumber] = {"detik": round(time.monotonic() - mulai, 2), "dari_titik_simpan": True}
+            return tersimpan
+        hasil = self.transkrip_jalur(path, sumber, pembicara, lapor, batal)
+        if self._titik:
+            self._titik.simpan_jalur(sumber, path, hasil)
+        self.ringkasan_kerja.setdefault(sumber, {}).update({"detik": round(time.monotonic() - mulai, 2), "dari_titik_simpan": False})
+        return hasil
+
+    def _transkrip_semua(self, jalur, kemajuan, batal):
+        """Kerjakan semua jalur. Di laptop berurutan: satu model Whisper sudah memakai seluruh prosesor dan memori."""
+        hasil = {}
+        for urutan, (path, sumber, pembicara) in enumerate(jalur):
+            def lapor(f, urutan=urutan):
+                if kemajuan:
+                    kemajuan((urutan + f) / len(jalur))
+
+            hasil[sumber] = self._jalur_dengan_titik(path, sumber, pembicara, lapor, batal)
+        return hasil
+
     def transkrip_rapat(self, penyimpanan, rapat_id, kemajuan=None, batal=None):
-        """Transkrip kedua jalur rapat dan simpan hasilnya. Mengembalikan daftar segmen."""
+        """Transkrip kedua jalur rapat dan simpan hasilnya. Mengembalikan daftar segmen.
+
+        Selama berjalan, hasil tiap jalur disimpan di titik simpan (folder rapat). Bila terhenti, pekerjaan
+        berikutnya melanjutkan dari sana. Titik simpan dihapus setelah transkrip resmi tersimpan.
+        """
         rapat = penyimpanan.ambil_rapat(rapat_id)
         self.teks_rapat_lalu = penyimpanan.semua_teks()
         jalur = [
@@ -193,14 +247,13 @@ class Transkriptor:
             (berkas_audio(rapat.folder, NAMA_SISTEM), "sistem", LABEL_SISTEM),
         ]
         jalur = [j for j in jalur if j[0].exists()]
-        hasil = {}
-        for urutan, (path, sumber, pembicara) in enumerate(jalur):
-            def lapor(f, urutan=urutan):
-                if kemajuan:
-                    kemajuan((urutan + f) / len(jalur))
-
-            hasil[sumber] = self.transkrip_jalur(path, sumber, pembicara, lapor, batal)
-
-        segmen = gabung(buang_gema(hasil.get("mikrofon", []), hasil.get("sistem", [])), hasil.get("sistem", []))
-        penyimpanan.simpan_segmen(rapat_id, segmen)
+        self.ringkasan_kerja = {}
+        self._titik = TitikSimpan(rapat.folder, self.identitas_titik())
+        try:
+            hasil = self._transkrip_semua(jalur, kemajuan, batal)
+            segmen = gabung(buang_gema(hasil.get("mikrofon", []), hasil.get("sistem", [])), hasil.get("sistem", []))
+            penyimpanan.simpan_segmen(rapat_id, segmen)
+            self._titik.bersihkan()
+        finally:
+            self._titik = None
         return segmen
