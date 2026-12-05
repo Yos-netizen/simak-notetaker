@@ -231,6 +231,9 @@ class Antrean:
         catatan = getattr(transkriptor, "catatan_awan", "")
         if catatan:
             simpan.perbarui_antrean(rapat_id, hasil={"catatan_awan": catatan})
+        kerja = getattr(transkriptor, "ringkasan_kerja", None)
+        if kerja:  # detik per jalur dan asal hasilnya (awan, laptop, titik simpan): bahan ukur untuk benchmark
+            simpan.perbarui_antrean(rapat_id, hasil={"waktu_transkrip": kerja})
         tidak_muat = getattr(transkriptor, "petunjuk_tidak_muat", [])
         if tidak_muat:
             simpan.perbarui_antrean(rapat_id, hasil={"petunjuk_tidak_muat": len(tidak_muat)})
