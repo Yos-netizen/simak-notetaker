@@ -24,9 +24,9 @@ from notula import ai_lokal, banding_mesin, identitas, perangkat, unduh, ekspor,
 from notula import kunci as brankas
 from notula.antrean import AKTIF, NAMA_LANGKAH, persen
 from notula import data_pindah, notulen_lengkap, transkrip_awan
-from notula.transkrip_awan import SUARA
-from notula.layanan import (LAYANAN, POLA_MODEL_AWAN, alamat_layanan, alamat_lainnya_valid, model_layanan,
-                            model_usang, nama_layanan)
+from notula.transkrip_awan import BAHASA_DEEPGRAM, SUARA
+from notula.layanan import (LAYANAN, LAYANAN_SUARA, POLA_MODEL_AWAN, alamat_layanan, alamat_lainnya_valid, info_suara,
+                            model_layanan, model_usang, nama_layanan)
 from notula.glosarium import tambah_istilah
 from notula.notulen import susun_paket
 from notula.perekam import NAMA_MIKROFON, NAMA_SISTEM, berkas_audio, file_audio, perbaiki_opus, perbaiki_wav
@@ -38,7 +38,7 @@ from notula.template import ALIAS, ambil_template, daftar_template
 from notula.transkripsi import jam, jumlah_thread, teks_berlabel
 
 NAMA_APLIKASI = "Simak"
-VERSI = "0.13.0"
+VERSI = "0.14.0"
 BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
 # Token pembicara-1 sampai pembicara-8 di Design System Simak (terbaca di atas kartu dan stabilo);
 # diulang bila pembicara lebih dari delapan
@@ -1388,10 +1388,14 @@ class Jembatan:
         """Transkrip suara lewat awan: pilihan, persetujuan audio, dan layanan yang punya endpoint transkripsi."""
         pilihan = atur.get("transkrip_awan") or "lokal"
         setuju = atur.get("awan_suara_setuju") or []
+        bahasa = atur.get("bahasa_deepgram")
         return {"pilihan": pilihan, "aktif": transkrip_awan.suara_boleh(atur),
                 "nama": nama_layanan(pilihan) if pilihan in SUARA else "Whisper di laptop",
+                "bahasa_deepgram": bahasa if bahasa in BAHASA_DEEPGRAM else "id",
                 "layanan": [{"kode": k, "nama": nama_layanan(k), "ada_kunci": self._ada_kunci(k), "disetujui": k in setuju,
-                             "model": transkrip_awan.model_suara(k, atur), "model_bawaan": LAYANAN[k]["suara_model"]}
+                             "model": transkrip_awan.model_suara(k, atur), "model_bawaan": info_suara(k)["suara_model"],
+                             "khusus_suara": k in LAYANAN_SUARA, "situs": info_suara(k)["situs"],
+                             "harga": info_suara(k)["harga"], "catatan": info_suara(k).get("catatan", "")}
                             for k in SUARA]}
 
     def pilih_transkrip(self, kode, konfirmasi=False):
@@ -1402,7 +1406,8 @@ class Jembatan:
         if kode not in SUARA:
             return {"ok": False, "pesan": "Layanan ini belum punya transkripsi."}
         if not self._ada_kunci(kode):
-            return {"ok": False, "pesan": f"Simpan kunci {nama_layanan(kode)} dulu (di Penyedia ringkasan)."}
+            tempat = "di kolom kunci pada blok ini" if kode in LAYANAN_SUARA else "di Penyedia ringkasan"
+            return {"ok": False, "pesan": f"Simpan kunci {nama_layanan(kode)} dulu ({tempat})."}
         atur = pengaturan.baca()
         if not (konfirmasi or kode in (atur.get("awan_suara_setuju") or [])):
             return {"ok": False, "perlu_konfirmasi": True, "nama": nama_layanan(kode)}
@@ -1416,6 +1421,13 @@ class Jembatan:
         daftar = dict(pengaturan.baca().get("model_suara") or {})
         daftar[kode] = model
         pengaturan.simpan({"model_suara": daftar})
+        return dict(self.status_awan(), ok=True)
+
+    def atur_bahasa_suara(self, bahasa):
+        """Bahasa transkrip Deepgram: id (bawaan) atau multi untuk rapat yang bercampur bahasa."""
+        if bahasa not in BAHASA_DEEPGRAM:
+            return {"ok": False, "pesan": "Bahasa tidak dikenal."}
+        pengaturan.simpan({"bahasa_deepgram": bahasa})
         return dict(self.status_awan(), ok=True)
 
     def uji_suara(self, kode):
@@ -1449,7 +1461,7 @@ class Jembatan:
 
     def buka_situs(self, kode):
         """Buka halaman pembuatan kunci di browser. Alamatnya hanya dari daftar tetap, bukan dari tampilan."""
-        situs = LAYANAN.get(kode, {}).get("situs")
+        situs = (LAYANAN.get(kode) or LAYANAN_SUARA.get(kode) or {}).get("situs")
         if not situs:
             return {"ok": False}
         webbrowser.open("https://" + situs)
@@ -1457,7 +1469,7 @@ class Jembatan:
 
     def simpan_kunci(self, kode, nilai):
         """Simpan kunci layanan di Windows Credential Manager. Hasilnya tidak pernah memuat kunci."""
-        if kode not in LAYANAN:
+        if kode not in LAYANAN and kode not in LAYANAN_SUARA:
             return {"ok": False, "pesan": "Layanan tidak dikenal."}
         nilai = (nilai or "").strip()
         if not 20 <= len(nilai) <= 300 or any(c.isspace() for c in nilai):
@@ -1469,7 +1481,7 @@ class Jembatan:
         return dict(self.status_awan(), ok=True)
 
     def hapus_kunci(self, kode):
-        if kode in LAYANAN:
+        if kode in LAYANAN or kode in LAYANAN_SUARA:
             try:
                 brankas.hapus(self._nama_kunci(kode))
             except OSError:
