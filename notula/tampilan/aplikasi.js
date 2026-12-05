@@ -819,9 +819,30 @@
     var panel = '';
     if (d) {
       var nama = aman(d.nama);
+      // Layanan khusus suara (Deepgram) bukan penyedia ringkasan: kuncinya dimasukkan di sini, bahasanya dipilih di sini.
+      var tentang = d.khusus_suara ? '<span class="keterangan">' + aman(d.harga) + ' ' + aman(d.catatan) + '</span>' : '';
+      var kunciDi = d.khusus_suara
+        ? '<span class="keterangan">Buka <b>' + aman(d.situs) + '</b>, masuk, lalu buat kunci (API key). ' +
+          '<button type="button" class="tombol-garis kecil" data-aksi="bukaSitus" data-kode="' + d.kode + '">Buka situs</button></span>' +
+          '<label class="label-isian" for="kunciSuara">Kunci ' + nama + '</label><div class="baris-kunci">' +
+          '<input id="kunciSuara" data-kode="' + d.kode + '" type="password" class="isian kecil" autocomplete="off" spellcheck="false" placeholder="Tempel kunci, lalu tekan Simpan">' +
+          '<button type="button" class="tombol-utama kecil" data-aksi="simpanKunciSuara">Simpan</button></div>' +
+          '<span class="keterangan">Kunci disimpan terenkripsi di Windows dan tidak bisa dilihat lagi di sini.</span>' + tentang
+        : '<span class="keterangan">Simpan kunci ' + nama + ' dulu di Penyedia ringkasan (di bawah), lalu kembali ke sini.</span>';
+      var bahasaDg = d.kode === 'deepgram'
+        ? '<span class="label-isian" id="labelBahasaSuara">Bahasa rapat</span><div class="chip-template" role="radiogroup" aria-labelledby="labelBahasaSuara">' +
+          [['id', 'Indonesia'], ['multi', 'Campur bahasa']].map(function (b) {
+            var aktifB = s.bahasa_deepgram === b[0];
+            return '<button type="button" role="radio" aria-checked="' + aktifB + '" class="' + (aktifB ? 'aktif' : '') + '" data-aksi="bahasaSuara" data-nilai="' + b[0] + '">' + b[1] + '</button>';
+          }).join('') + '</div><span class="keterangan">Indonesia paling akurat untuk rapat berbahasa Indonesia. Pilih Campur bahasa bila banyak kalimat berbahasa Inggris.</span>'
+        : '';
+      var hapusKunci = d.khusus_suara
+        ? '<div class="baris-kunci"><span class="lencana lulus">' + ikon.centang + 'Kunci tersimpan di Windows Credential Manager</span>' +
+          '<button type="button" class="tombol-garis kecil" data-aksi="hapusKunci" data-kode="' + d.kode + '">Hapus kunci</button></div>' + tentang
+        : '';
       panel = '<div class="panel-layanan"><b>Transkrip lewat ' + nama + '</b>' + (!d.ada_kunci
-        ? '<span class="keterangan">Simpan kunci ' + nama + ' dulu di Penyedia ringkasan (di bawah), lalu kembali ke sini.</span>'
-        : '<label class="label-isian" for="modelSuara">Nama model transkrip</label>' +
+        ? kunciDi
+        : hapusKunci + bahasaDg + '<label class="label-isian" for="modelSuara">Nama model transkrip</label>' +
           '<input id="modelSuara" class="isian kecil" spellcheck="false" data-model-suara="' + d.kode + '" value="' + aman(d.model) + '">' +
           '<span class="keterangan">Bawaan: ' + aman(d.model_bawaan) + '. Bila ditolak, salin nama model terbaru dari situs layanan.</span>' +
           '<div class="baris-tombol"><button type="button" class="tombol-garis" data-aksi="ujiSuara" data-kode="' + d.kode + '">Uji koneksi</button>' +
@@ -1714,6 +1735,17 @@
     if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }
 
+  // Dua kolom kunci (Penyedia ringkasan dan Transkrip suara) punya id sendiri; keduanya disimpan lewat fungsi ini.
+  function kirimKunci(isian) {
+    if (!isian) return;
+    var nilai = isian.value, kode = isian.dataset.kode;
+    isian.value = '';  // kunci tidak dibiarkan di halaman
+    api.simpan_kunci(kode, nilai).then(function (h) {
+      if (!h.ok) { beriTahu(h.pesan); return; }
+      return segarkanAtur('Kunci tersimpan. Tekan Uji koneksi, lalu Pakai.');
+    });
+  }
+
   var aksi = {
     // Saat merekam, Python mengganti jendela utama dengan jendela mini (lihat Jembatan.kecilkan)
     kecilkan: function () { api.kecilkan(); },
@@ -2305,6 +2337,12 @@
         return segarkanAtur('Transkrip memakai ' + h.suara.nama + '. Rapat Rahasia tetap di laptop.');
       });
     },
+    bahasaSuara: function (el) {
+      api.atur_bahasa_suara(el.dataset.nilai).then(function (h) {
+        if (!h.ok) { beriTahu(h.pesan); return; }
+        return segarkanAtur('Bahasa transkrip disimpan.');
+      });
+    },
     ujiSuara: function (el) {
       el.disabled = true;
       el.textContent = 'Menguji...';
@@ -2328,15 +2366,8 @@
         return segarkanAtur('Ringkasan memakai ' + h.nama_penyedia + '. Rapat Rahasia tetap di laptop.');
       });
     },
-    simpanKunci: function () {
-      var isian = document.getElementById('kunciLayanan');
-      var nilai = isian.value, kode = isian.dataset.kode;
-      isian.value = '';  // kunci tidak dibiarkan di halaman
-      api.simpan_kunci(kode, nilai).then(function (h) {
-        if (!h.ok) { beriTahu(h.pesan); return; }
-        return segarkanAtur('Kunci tersimpan. Tekan Uji koneksi, lalu Pakai.');
-      });
-    },
+    simpanKunci: function () { kirimKunci(document.getElementById('kunciLayanan')); },
+    simpanKunciSuara: function () { kirimKunci(document.getElementById('kunciSuara')); },
     hapusKunci: function (el) {
       api.hapus_kunci(el.dataset.kode).then(function () { return segarkanAtur('Kunci dihapus.'); });
     },
@@ -2559,6 +2590,7 @@
       if (e.key === '0' || e.code === 'Numpad0') { e.preventDefault(); aksi.skalaAsli(); return; }
     }
     if (e.key === 'Enter' && e.target.id === 'kunciLayanan') { e.preventDefault(); aksi.simpanKunci(); return; }
+    if (e.key === 'Enter' && e.target.id === 'kunciSuara') { e.preventDefault(); aksi.simpanKunciSuara(); return; }
     if (e.target.id === 'isianKalimat') {
       // Enter menyimpan pembetulan, Shift+Enter baris baru, Escape batal
       if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); document.querySelector('[data-aksi="simpanKalimat"]').click(); }

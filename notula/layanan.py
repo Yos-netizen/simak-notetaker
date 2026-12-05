@@ -48,6 +48,21 @@ LAYANAN = {
                 "situs": "", "harga": "Isi alamat dan nama model dari layanan Anda."},
 }
 
+# Layanan khusus transkrip suara. Sengaja TERPISAH dari LAYANAN: bukan penyedia ringkasan, jadi tidak boleh muncul
+# di pilihan ringkasan dan tidak boleh dipakai AIOpenAI. Kuncinya tetap di Credential Manager lewat kode layanan.
+LAYANAN_SUARA = {
+    "deepgram": {"nama": "Deepgram", "jenis": "suara", "alamat": "https://api.deepgram.com", "suara_model": "nova-3",
+                 "situs": "console.deepgram.com",
+                 "harga": "Berbayar sesuai pemakaian, sekitar US$0,5 sampai 0,8 per jam rapat dua jalur (dibaca 5-12-2026). Cek harga di situs.",
+                 "catatan": "Simak meminta Deepgram tidak menyimpan suara dan tidak memakainya melatih model, tetapi Deepgram tetap "
+                            "mencatat pemakaian sekitar 90 hari. Server berada di Amerika Serikat."},
+}
+
+
+def info_suara(kode):
+    """Data layanan untuk transkrip suara: layanan khusus suara dulu, lalu layanan umum yang punya `suara_model`."""
+    return LAYANAN_SUARA.get(kode) or LAYANAN[kode]
+
 
 # Model yang sudah dihentikan layanannya: {kode: {model_lama: (pengganti, alasan)}}. Hanya yang terbukti dari dokumentasi
 # resmi layanan (dicek 10-11-2026). Simak tidak mengganti sendiri: Pengaturan menampilkan spanduk, pemakai yang memutuskan.
@@ -72,7 +87,7 @@ def model_usang(kode, atur=None):
 
 
 def nama_layanan(kode):
-    return LAYANAN.get(kode, {}).get("nama", "Layanan awan")
+    return (LAYANAN.get(kode) or LAYANAN_SUARA.get(kode) or {}).get("nama", "Layanan awan")
 
 
 def alamat_lainnya_valid(alamat):
@@ -88,6 +103,8 @@ def alamat_lainnya_valid(alamat):
 
 
 def alamat_layanan(kode, atur=None):
+    if kode in LAYANAN_SUARA:
+        return LAYANAN_SUARA[kode]["alamat"]
     if kode == "lainnya":
         return alamat_lainnya_valid((atur or pengaturan.baca()).get("alamat_lainnya", ""))
     return LAYANAN[kode]["alamat"] or None

@@ -30,7 +30,10 @@
     ['lainnya', 'Layanan lain (kompatibel OpenAI)', '', 'Isi alamat dan nama model dari layanan Anda.', '', '']
   ];
   var awan = { kunci: {}, penyedia: 'lokal', setuju: {}, model: /pratinjau=modelusang/.test(location.search) ? { gemini: 'gemini-2.5-flash' } : {}, diabaikan: false, alamat: '', suara: 'lokal', suaraSetuju: {}, modelSuara: {} };
-  var SUARA = [['groq', 'Groq', 'whisper-large-v3-turbo'], ['openai', 'OpenAI', 'whisper-1']];
+  var SUARA = [['groq', 'Groq', 'whisper-large-v3-turbo'], ['openai', 'OpenAI', 'whisper-1'], ['deepgram', 'Deepgram', 'nova-3']];
+  var DEEPGRAM = { situs: 'console.deepgram.com', harga: 'Berbayar sesuai pemakaian, sekitar US$0,5 sampai 0,8 per jam rapat dua jalur (dibaca 5-12-2026). Cek harga di situs.',
+    catatan: 'Simak meminta Deepgram tidak menyimpan suara dan tidak memakainya melatih model, tetapi Deepgram tetap mencatat pemakaian sekitar 90 hari. Server berada di Amerika Serikat.' };
+  awan.bahasaDeepgram = 'id';
   function statusAwan() {
     var layanan = DAFTAR_LAYANAN.map(function (d) {
       return { kode: d[0], nama: d[1], situs: d[2], harga: d[3], model: awan.model[d[0]] || d[4], model_bawaan: d[4], catatan: d[5],
@@ -42,8 +45,9 @@
       dikonfirmasi: !!(dipilih && dipilih.disetujui), aktif: !!(dipilih && dipilih.disetujui && dipilih.ada_kunci), layanan: layanan,
       suara: { pilihan: awan.suara, aktif: awan.suara !== 'lokal' && !!awan.suaraSetuju[awan.suara] && !!awan.kunci[awan.suara],
         nama: (SUARA.filter(function (x) { return x[0] === awan.suara; })[0] || [0, 'Whisper di laptop'])[1],
-        layanan: SUARA.map(function (x) { return { kode: x[0], nama: x[1], ada_kunci: !!awan.kunci[x[0]], disetujui: !!awan.suaraSetuju[x[0]],
-          model: awan.modelSuara[x[0]] || x[2], model_bawaan: x[2] }; }) } };
+        bahasa_deepgram: awan.bahasaDeepgram,
+        layanan: SUARA.map(function (x) { var dg = x[0] === 'deepgram'; return { kode: x[0], nama: x[1], ada_kunci: !!awan.kunci[x[0]], disetujui: !!awan.suaraSetuju[x[0]],
+          model: awan.modelSuara[x[0]] || x[2], model_bawaan: x[2], khusus_suara: dg, situs: dg ? DEEPGRAM.situs : '', harga: dg ? DEEPGRAM.harga : '', catatan: dg ? DEEPGRAM.catatan : '' }; }) } };
   }
 
   function isiPengaturan() {
@@ -439,6 +443,7 @@
     hapus_kunci: function (kode) {
       delete awan.kunci[kode];
       if (awan.penyedia === kode) awan.penyedia = 'lokal';
+      if (awan.suara === kode) awan.suara = 'lokal';
       return janji(Object.assign({ ok: true }, statusAwan()));
     },
     pilih_penyedia: function (kode, konfirmasi) {
@@ -458,9 +463,14 @@
     pilih_transkrip: function (kode, konfirmasi) {
       if (kode === 'lokal') { awan.suara = 'lokal'; return janji(Object.assign({ ok: true }, statusAwan())); }
       var d = SUARA.filter(function (x) { return x[0] === kode; })[0];
-      if (!awan.kunci[kode]) return janji({ ok: false, pesan: 'Simpan kunci ' + d[1] + ' dulu (di Penyedia ringkasan).' });
+      if (!awan.kunci[kode]) return janji({ ok: false, pesan: 'Simpan kunci ' + d[1] + ' dulu (' + (kode === 'deepgram' ? 'di kolom kunci pada blok ini' : 'di Penyedia ringkasan') + ').' });
       if (!konfirmasi && !awan.suaraSetuju[kode]) return janji({ ok: false, perlu_konfirmasi: true, nama: d[1] });
       awan.suara = kode; awan.suaraSetuju[kode] = true;
+      return janji(Object.assign({ ok: true }, statusAwan()));
+    },
+    atur_bahasa_suara: function (bahasa) {
+      if (bahasa !== 'id' && bahasa !== 'multi') return janji({ ok: false, pesan: 'Bahasa tidak dikenal.' });
+      awan.bahasaDeepgram = bahasa;
       return janji(Object.assign({ ok: true }, statusAwan()));
     },
     atur_model_suara: function (kode, model) { awan.modelSuara[kode] = model; return janji(Object.assign({ ok: true }, statusAwan())); },

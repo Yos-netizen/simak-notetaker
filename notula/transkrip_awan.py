@@ -1,4 +1,4 @@
-"""Transkrip lewat layanan awan (Groq, OpenAI) dengan cadangan Whisper di laptop.
+"""Transkrip lewat layanan awan (Groq, OpenAI, Deepgram) dengan cadangan Whisper di laptop.
 
 Ketahanan: hasil tiap potongan disimpan di titik simpan (titik_simpan.py) begitu selesai. Bila layanan awan gagal
 di tengah jalan, potongan yang sudah jadi tetap dipakai dan hanya sisanya dikerjakan Whisper di laptop. Bila
@@ -23,7 +23,7 @@ import urllib.request
 import uuid
 from concurrent.futures import ThreadPoolExecutor, wait
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import urlencode, urlparse
 
 import av
 import numpy as np
@@ -31,12 +31,14 @@ import numpy as np
 from notula import kunci as brankas
 from notula import pengaturan
 from notula.ai_lokal import HOST_LOKAL, AITidakTersedia, Dibatalkan
-from notula.layanan import KODE_SEMENTARA, LAYANAN, alamat_layanan, nama_layanan
+from notula.layanan import KODE_SEMENTARA, alamat_layanan, info_suara, nama_layanan
 from notula.penyimpanan import Segmen
 from notula.transkripsi import Dibatalkan as DibatalkanTranskrip
 from notula.transkripsi import Transkriptor
 
-SUARA = ("groq", "openai")  # layanan yang punya endpoint transkripsi berbentuk OpenAI
+SUARA = ("groq", "openai", "deepgram")  # groq dan openai berbentuk OpenAI; deepgram punya bentuk sendiri (TranskriptorDeepgram)
+BAHASA_DEEPGRAM = ("id", "multi")
+MAKS_KEYTERM = 50  # saran Deepgram 20 sampai 50 istilah; batas resminya 500 token
 DETIK_POTONG = 600  # satu berkas paling lama 10 menit, jauh di bawah batas ukuran berkas layanan
 JITTER = 0.25  # jeda coba ulang dikocok ±25% supaya permintaan yang gagal bersamaan tidak mengulang bersamaan
 AMBANG_HENING = 0.01  # puncak suara di bawah ini berarti potongan tidak berisi ucapan
@@ -45,9 +47,20 @@ LAJU = 48000
 POLA_MODEL_SUARA = re.compile(r"[A-Za-z0-9._\-]{3,60}")
 
 
+class _TanpaPengalihan(urllib.request.HTTPRedirectHandler):
+    """Layanan suara tidak pernah mengalihkan permintaan rekaman. urllib mengikuti pengalihan dan ikut membawa header
+    Authorization ke alamat tujuan (bahkan http, host lain), jadi pengalihan ditolak: hasilnya galat HTTP biasa."""
+
+    def redirect_request(self, *args, **kw):
+        return None
+
+
+_PEMBUKA = urllib.request.build_opener(_TanpaPengalihan)
+
+
 def model_suara(kode, atur=None):
     atur = atur or pengaturan.baca()
-    return (atur.get("model_suara") or {}).get(kode) or LAYANAN[kode]["suara_model"]
+    return (atur.get("model_suara") or {}).get(kode) or info_suara(kode)["suara_model"]
 
 
 def suara_boleh(atur=None):
@@ -165,7 +178,7 @@ class TranskriptorAwan(Transkriptor):
     def _buka(self, req):
         for jeda in (*self._jeda, None):
             try:
-                return urllib.request.urlopen(req, timeout=self._batas_waktu)
+                return _PEMBUKA.open(req, timeout=self._batas_waktu)
             except urllib.error.HTTPError as e:
                 if e.code not in KODE_SEMENTARA or jeda is None:
                     raise
@@ -322,9 +335,94 @@ class TranskriptorAwan(Transkriptor):
         return dict(f.result() for f in kerja)
 
 
+def jalur_listen(parameter):
+    """Jalur /v1/listen lengkap dengan parameternya. mip_opt_out=true SELALU ikut dan menimpa nilai lain: tanpa itu
+    Deepgram menyimpan suara dan boleh memakainya melatih model (dibaca 5-12-2026). Semua permintaan ke Deepgram
+    dibangun lewat fungsi ini, sehingga opt-out tidak mungkin terlupa."""
+    return "/v1/listen?" + urlencode({**parameter, "mip_opt_out": "true"}, doseq=True)
+
+
+def _keyterm(petunjuk):
+    """Daftar istilah glosarium (kata petunjuk Whisper, dipisah koma) menjadi daftar keyterm Deepgram, tanpa ganda."""
+    istilah = []
+    for t in (petunjuk or "").split(","):
+        t = t.strip()
+        if t and t not in istilah:
+            istilah.append(t)
+    return istilah[:MAKS_KEYTERM]
+
+
+class TranskriptorDeepgram(TranskriptorAwan):
+    """Transkrip lewat Deepgram (Nova-3): rekaman Opus per potongan dikirim apa adanya, jawabannya `utterances` bertanda waktu.
+    Titik simpan, cadangan Whisper, dua jalur, retry, dan aturan Rahasia diwarisi dari TranskriptorAwan.
+    Pemisahan pembicara (diarisasi) Deepgram TIDAK dipakai: pembicara tetap ditentukan Simak di laptop."""
+
+    def __init__(self, kode="deepgram", *args, bahasa_suara=None, **kw):
+        if kode != "deepgram":
+            raise ValueError("Kelas ini hanya untuk Deepgram")
+        super().__init__(kode, *args, **kw)
+        if bahasa_suara is None:  # pengaturan rusak jatuh ke id, bukan menggagalkan transkrip
+            bahasa_suara = pengaturan.baca().get("bahasa_deepgram")
+            bahasa_suara = bahasa_suara if bahasa_suara in BAHASA_DEEPGRAM else "id"
+        elif bahasa_suara not in BAHASA_DEEPGRAM:
+            raise ValueError("Bahasa Deepgram tidak dikenal")
+        self.bahasa_suara = bahasa_suara
+
+    def identitas_titik(self):
+        # Potongan cadangan Whisper tersimpan di titik yang sama, jadi identitas mesin laptop ikut menjadi kunci.
+        return (f"awan:{self.kode}:{self.model_awan}:{self.bahasa_suara}:{self._detik_potong}:{self.sidik_petunjuk()}:dg1"
+                f"|{Transkriptor.identitas_titik(self)}")
+
+    def _kirim(self, path, kunci_api, petunjuk):
+        if not self._awan:  # lapis kedua untuk rapat Rahasia: tanpa izin awan, tidak ada yang keluar walau dipanggil langsung
+            raise AITidakTersedia("Suara tidak dikirim ke awan untuk pekerjaan ini.")
+        param = {"model": self.model_awan, "language": self.bahasa_suara, "smart_format": "true", "utterances": "true"}
+        istilah = _keyterm(petunjuk)
+        if istilah:
+            param["keyterm"] = istilah
+        req = urllib.request.Request(f"{self.alamat}{jalur_listen(param)}", Path(path).read_bytes(),
+                                     {"Authorization": f"Token {kunci_api}", "Content-Type": "audio/ogg"})
+        try:
+            with self._buka(req) as r:
+                return json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            try:
+                pesan = json.loads(e.read(2000)).get("err_msg", "")
+            except (ValueError, OSError, AttributeError):
+                pesan = ""
+            arti = {401: "Kunci ditolak.", 402: "Saldo atau kredit habis.", 403: "Akses ditolak.",
+                    413: "Berkas terlalu besar.", 429: "Layanan membatasi permintaan."}.get(e.code, "")
+            raise AITidakTersedia(brankas.bersihkan(
+                f"{self.nama_layanan} menolak transkrip (kode {e.code}). {arti} {str(pesan)[:200]}".strip(), kunci_api)) from None
+        except (urllib.error.URLError, OSError, ValueError):
+            raise AITidakTersedia(f"{self.nama_layanan} tidak bisa dihubungi. Periksa internet.") from None
+
+    def _potongan_awan(self, berkas, mulai, lama, sumber, pembicara, kunci_api, petunjuk):
+        data = self._kirim(berkas, kunci_api, petunjuk)
+        hasil = []
+        try:
+            res = data["results"]
+            kalimat = res.get("utterances") or []
+            for u in kalimat:  # waktu relatif ke awal potongan
+                teks = (u.get("transcript") or "").strip()
+                if teks:
+                    hasil.append(Segmen(mulai + u["start"], mulai + u["end"], sumber, pembicara, teks))
+            if not kalimat:  # tanpa waktu per kalimat: satu segmen per potongan
+                teks = ((res.get("channels") or [{}])[0].get("alternatives") or [{}])[0].get("transcript") or ""
+                if teks.strip():
+                    hasil.append(Segmen(mulai, mulai + lama, sumber, pembicara, teks.strip()))
+        except (AttributeError, KeyError, TypeError, IndexError):
+            raise AITidakTersedia(f"Jawaban {self.nama_layanan} tidak bisa dibaca.") from None
+        return hasil
+
+
+def _kelas_awan(kode):
+    return TranskriptorDeepgram if kode == "deepgram" else TranskriptorAwan
+
+
 def uji_suara(kode, kunci_api=None, alamat=None):
     """Satu permintaan kecil berisi nada tetap (bukan suara rapat). Mengembalikan teks hasil atau melempar AITidakTersedia."""
-    t = TranskriptorAwan(kode, kunci_api=kunci_api, alamat=alamat, jeda=(), batas_waktu=40)
+    t = _kelas_awan(kode)(kode, kunci_api=kunci_api, alamat=alamat, jeda=(), batas_waktu=40)
     with tempfile.TemporaryDirectory(prefix="simak-uji-") as folder:
         path = Path(folder) / "nada.wav"
         import wave
@@ -344,7 +442,7 @@ def buat_transkriptor():
     lokal_nama = atur.get("model_whisper")
     if suara_boleh(atur):
         try:
-            return TranskriptorAwan(atur["transkrip_awan"], nama_model=lokal_nama)
+            return _kelas_awan(atur["transkrip_awan"])(atur["transkrip_awan"], nama_model=lokal_nama)
         except ValueError:
             pass  # pengaturan rusak: tetap aman di laptop
     return Transkriptor(lokal_nama)
