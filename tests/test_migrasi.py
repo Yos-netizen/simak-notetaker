@@ -66,7 +66,7 @@ def kolom(path, tabel):
 
 def test_database_lama_pindah_ke_versi_terbaru_dengan_data_utuh(db_lama, tmp_path):
     p = Penyimpanan(db_lama, tmp_path / "rekaman")
-    assert migrasi.versi(p.db) == VERSI_TERBARU == 6
+    assert migrasi.versi(p.db) == VERSI_TERBARU == 7
     r = p.ambil_rapat(1)
     assert (r.judul, r.durasi_detik, r.status) == ("Persiapan PRK", 90.0, "ditranskrip")
     assert (r.rahasia, r.jenis, r.asal) == (False, "", "rekam")
