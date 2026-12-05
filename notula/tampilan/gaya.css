@@ -273,7 +273,6 @@ li.jalan .tanda-langkah { background: var(--nila-muda); color: var(--aksen-teks)
 .dijeda .titik-denyut { background: var(--redup); animation: none; }
 .dijeda .label-rec { color: var(--redup); }
 .dijeda .layar-rekam .timer, .dijeda .timer-mini { color: var(--redup); }
-.dijeda .tombol-pil:hover { background: var(--isian); }
 .tombol-rekam.sedang { background: var(--rekam-muda); color: var(--merah-tua); border: 1px solid var(--rekam); font-variant-numeric: tabular-nums; }
 .tombol-rekam.sedang .titik-putih { background: var(--rekam); }
 .tombol-rekam.kecil { height: 44px; padding: 0 16px; font-size: 14px; }
@@ -290,10 +289,16 @@ li.jalan .tanda-langkah { background: var(--nila-muda); color: var(--aksen-teks)
 select.isian { padding: 0 8px; }
 .aksi-modal { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; margin-top: 8px; }
 
-.layar-rekam { padding: 32px; display: flex; flex-direction: column; gap: 20px; max-width: 820px; margin: 0 auto; }
-.baris-rekam { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.layar-rekam { padding: 0 32px 32px; display: flex; flex-direction: column; gap: 20px; max-width: 820px; margin: 0 auto; }
+/* Judul dan kontrol rekam: satu baris, menempel di atas saat halaman digulir */
+.bar-rekam { position: sticky; top: 0; z-index: 4; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 16px; padding: 16px 0 12px; background: var(--kertas); border-bottom: 1px solid var(--garis); }
+.judul-rekam { flex: 1 1 240px; min-width: 0; display: flex; align-items: center; gap: 12px; }
+.judul-rekam h1 { min-width: 0; font-size: 20px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kendali-rekam { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+.kendali-rekam .tombol-garis, .kendali-rekam .tombol-gelap { height: 40px; padding: 0 16px; display: inline-flex; align-items: center; gap: 8px; font-size: 14px; }
+.kendali-rekam .ikon-saja { width: 40px; padding: 0; justify-content: center; }
+.lencana-rekam { flex: 0 0 auto; }
 .lencana-rekam { display: inline-flex; align-items: center; gap: 8px; background: var(--rekam-muda); color: var(--merah-tua); font-size: 13px; font-weight: 600; padding: 6px 12px; border-radius: var(--sudut-pil); }
-.kartu-rekam h1 { font-size: 20px; font-weight: 700; }
 .timer { font-family: var(--font-mono); font-size: 64px; font-weight: 500; line-height: 1; letter-spacing: -1px; font-variant-numeric: tabular-nums; margin: 8px 0; }
 .dua-meter { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .dua-meter > div { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
@@ -309,7 +314,6 @@ select.isian { padding: 0 8px; }
 .baris-momen { display: flex; gap: 12px; align-items: center; font-size: 14px; }
 .hapus-momen { margin-left: auto; width: 28px; height: 28px; border: 0; border-radius: var(--sudut-tombol); background: transparent; color: var(--redup); font-size: 18px; line-height: 1; }
 .hapus-momen:hover { background: var(--rekam-muda); color: var(--merah-tua); filter: none; }
-.aksi-rekam { display: flex; gap: 10px; flex-wrap: wrap; }
 
 /* Jendela mini: selalu di atas Zoom */
 body.mode-mini { background: var(--kartu); overflow: hidden; }
@@ -329,11 +333,15 @@ body.mode-mini { background: var(--kartu); overflow: hidden; }
 /* Jendela mini: label REC dan bentuk pil (usulan pemilik 24-10-2026) */
 .lencana-rec { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; letter-spacing: .06em; color: var(--merah-tua); background: var(--rekam-muda); padding: 4px 8px; border-radius: var(--sudut-pil); flex: 0 0 auto; }
 .mini-atas .tombol-kecil.ikon { width: 28px; height: 28px; flex: 0 0 auto; }
-body.pil .mini { padding: 0; }
-.tombol-pil { width: 100%; height: 100%; border: 0; border-radius: 0; background: var(--kartu); display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--tinta); }
-.tombol-pil:hover { background: var(--rekam-muda); filter: none; }
+/* Mode kotak: hanya logo Simak, titik di sudut menandakan rekaman berjalan atau dijeda */
+body.mode-kotak, body.mode-kotak .mini { background: #0F4C5C; }
+body.mode-kotak .mini { padding: 0; }
+.tombol-pil { position: relative; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 0; background: transparent; display: block; }
+.tombol-pil img { display: block; width: 100%; height: 100%; }
+.tombol-pil:hover { filter: brightness(1.12); }
+.tombol-pil:focus-visible { outline: 2px solid #FFFFFF; outline-offset: -4px; }
+.titik-sudut { position: absolute; top: 4px; right: 4px; width: 10px; height: 10px; box-shadow: 0 0 0 2px #FFFFFF; }
 .label-rec { font-size: 12px; font-weight: 700; letter-spacing: .06em; color: var(--merah-tua); }
-.tombol-pil .timer-mini { font-size: 15px; }
 
 /* Ringkasan lengkap */
 .kotak-menulis { background: var(--kartu); border: 1px solid var(--nila); border-radius: var(--sudut-kartu); padding: 20px 20px; display: flex; flex-direction: column; gap: 14px; }

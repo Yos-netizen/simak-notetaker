@@ -2,6 +2,17 @@
 
 Setiap versi ditulis dengan bahasa sehari-hari dulu, lalu rincian teknis di bagian "Teknis".
 
+## 0.15.1 (06-12-2026)
+
+### Yang berubah, dengan bahasa awam
+
+- **Tombol rekam dekat judul.** Jeda, Stop dan simpan, dan tombol jendela mini kini satu baris dengan judul rapat di bagian atas layar rekam, dan tetap terlihat saat halaman digulir.
+- **Jendela mini yang diciutkan jadi kotak kecil berisi logo Simak.** Titik di sudutnya merah saat merekam dan abu-abu saat dijeda. Waktu rekaman ada di tooltip.
+
+### Teknis
+
+- Kelas body `pil` diganti `mode-kotak` karena bentrok dengan kelas `.pil` untuk lencana. `UKURAN_PIL` menjadi 48 x 48.
+
 ## 0.15.0 (05-12-2026)
 
 ### Yang berubah, dengan bahasa awam
