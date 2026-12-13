@@ -30,7 +30,10 @@
     ['lainnya', 'Layanan lain (kompatibel OpenAI)', '', 'Isi alamat dan nama model dari layanan Anda.', '', '']
   ];
   var awan = { kunci: {}, penyedia: 'lokal', setuju: {}, model: /pratinjau=modelusang/.test(location.search) ? { gemini: 'gemini-2.5-flash' } : {}, diabaikan: false, alamat: '', suara: 'lokal', suaraSetuju: {}, modelSuara: {} };
-  var SUARA = [['groq', 'Groq', 'whisper-large-v3-turbo'], ['openai', 'OpenAI', 'whisper-1']];
+  var SUARA = [['groq', 'Groq', 'whisper-large-v3-turbo'], ['openai', 'OpenAI', 'whisper-1'], ['deepgram', 'Deepgram', 'nova-3']];
+  var DEEPGRAM = { situs: 'console.deepgram.com', harga: 'Berbayar sesuai pemakaian, sekitar US$0,5 sampai 0,8 per jam rapat dua jalur (dibaca 5-12-2026). Cek harga di situs.',
+    catatan: 'Simak meminta Deepgram tidak menyimpan suara dan tidak memakainya melatih model, tetapi Deepgram tetap mencatat pemakaian sekitar 90 hari. Server berada di Amerika Serikat.' };
+  awan.bahasaDeepgram = 'id';
   function statusAwan() {
     var layanan = DAFTAR_LAYANAN.map(function (d) {
       return { kode: d[0], nama: d[1], situs: d[2], harga: d[3], model: awan.model[d[0]] || d[4], model_bawaan: d[4], catatan: d[5],
@@ -42,8 +45,9 @@
       dikonfirmasi: !!(dipilih && dipilih.disetujui), aktif: !!(dipilih && dipilih.disetujui && dipilih.ada_kunci), layanan: layanan,
       suara: { pilihan: awan.suara, aktif: awan.suara !== 'lokal' && !!awan.suaraSetuju[awan.suara] && !!awan.kunci[awan.suara],
         nama: (SUARA.filter(function (x) { return x[0] === awan.suara; })[0] || [0, 'Whisper di laptop'])[1],
-        layanan: SUARA.map(function (x) { return { kode: x[0], nama: x[1], ada_kunci: !!awan.kunci[x[0]], disetujui: !!awan.suaraSetuju[x[0]],
-          model: awan.modelSuara[x[0]] || x[2], model_bawaan: x[2] }; }) } };
+        bahasa_deepgram: awan.bahasaDeepgram,
+        layanan: SUARA.map(function (x) { var dg = x[0] === 'deepgram'; return { kode: x[0], nama: x[1], ada_kunci: !!awan.kunci[x[0]], disetujui: !!awan.suaraSetuju[x[0]],
+          model: awan.modelSuara[x[0]] || x[2], model_bawaan: x[2], khusus_suara: dg, situs: dg ? DEEPGRAM.situs : '', harga: dg ? DEEPGRAM.harga : '', catatan: dg ? DEEPGRAM.catatan : '' }; }) } };
   }
 
   function isiPengaturan() {
@@ -143,7 +147,7 @@
     var ada = (dibuat[id] && dibuat[id][kode]) || (id === 2 && sudahDiproses[2] && RINGKASAN[kode]);
     if (!ada) return { ada: false };
     var k = id + '|' + kode;
-    return { ada: true, isi: isiMock(id, kode), masalah: teksUbah[k] ? [] : (MASALAH[kode] || []), sumber: 'AI di laptop: qwen3.5:4b',
+    return { ada: true, isi: isiMock(id, kode), masalah: teksUbah[k] ? [] : (MASALAH[kode] || []), sumber: 'AI di laptop: qwen3.5:4b', lama: '1 menit 20 detik',
       nama_berubah: nama['Pembicara 1'] !== 'Hendro', diubah: waktuUbah[k] || '', jumlah_riwayat: (riwayatMock[k] || []).length };
   }
   function isiRingkasan(kode) {
@@ -177,9 +181,11 @@
     }
     var p = proses[id];
     if (!p) return null;
-    return Object.assign({}, p, { nama_langkah: NAMA_LANGKAH[p.langkah], aktif: p.status === 'menunggu' || p.status === 'berjalan' });
+    return Object.assign({}, p, { mesin_transkrip: DEEPGRAM_AKTIF ? 'Deepgram (awan)' : 'Whisper (laptop)', nama_langkah: NAMA_LANGKAH[p.langkah], aktif: p.status === 'menunggu' || p.status === 'berjalan' });
   }
 
+  var DEEPGRAM_AKTIF = true;
+  var tebakanDiabaikan = {};
   var tanpaAudio = {};
   var baruSet = { 1: true };  // rapat 1 baru selesai dan belum dibuka: titik hijau di daftar
   var catatanAwan = { 1: 'Gemini gagal (Kuota harian jalur gratis Gemini habis (20 permintaan per hari untuk gemini-3.6-flash). Coba lagi sekitar 17 jam 47 menit lagi). Dipakai AI di laptop.' };
@@ -195,11 +201,13 @@
       tugas_selesai: id === 1 ? tugasSelesai.slice() : [],
       bisa_diproses: true, proses: p, usulan_istilah: usulan[id] || [], ada_audio: !tanpaAudio[id],
       catatan_awan: catatanAwan[id] || '',
+      transkrip_info: ada ? { label: 'Deepgram (awan)', lama: '2 menit 10 detik' } : null,
       status: p && p.aktif ? 'Diproses ' + p.persen + '%' : r.status,
       peserta: urutan.map(function (l) {
         return { label: l, nama: namaDari(l), inisial: namaDari(l).charAt(0).toUpperCase(), warna: WARNA[l],
           jumlah: SEGMEN.filter(function (s) { return s[1] === l; }).length,
-          saran: l === 'Pembicara 1' && namaDari(l) === l ? { nama: 'Budi', persen: 84 } : null };
+          saran: l === 'Pembicara 1' && namaDari(l) === l ? { nama: 'Budi', persen: 84 } : null,
+          tebakan: l === 'Pembicara 1' && !tebakanDiabaikan[id] ? { nama: 'Pak Rangga', sumber: 'panggil', bukti: 'Baik, silakan Pak Rangga.', waktu: 12, jam: '00:12', yakin: 55 } : null };
       }),
       segmen: ada ? SEGMEN.map(function (s) { return { waktu: jam(s[0]), detik: s[0], label: s[1], nama: namaDari(s[1]), warna: WARNA[s[1]], teks: s[2] }; }) : [],
       templates: TEMPLATE.map(function (t) {
@@ -280,12 +288,12 @@
 
   window.apiPratinjau = {
     // ?pratinjau=sambutan: sambutan pertama kali; ?pratinjau=aimati: Ollama mati sampai tombol Jalankan Ollama ditekan
-    info_aplikasi: function () { return janji({ nama: 'Simak', versi: '0.13.1', pemilik: pemilik, sambutan: sambutan, tema: atur.tema, tampilan: atur }); },
+    info_aplikasi: function () { return janji({ nama: 'Simak', versi: '0.15.2', pemilik: pemilik, sambutan: sambutan, tema: atur.tema, tampilan: atur }); },
     selesaikan_sambutan: function (baru) {
       if (!String(baru || '').trim()) return janji({ ok: false, pesan: 'Nama belum diisi.' });
       pemilik = String(baru).trim();
       sambutan = false;
-      return janji({ ok: true, nama: 'Simak', versi: '0.13.1', pemilik: pemilik, sambutan: false });
+      return janji({ ok: true, nama: 'Simak', versi: '0.15.2', pemilik: pemilik, sambutan: false });
     },
     mulai_coba_mikrofon: function () { mulaiCoba = Date.now(); return janji(tanpaMik ? { ok: false, pesan: 'Mikrofon tidak bisa dibuka.' } : { ok: true }); },
     level_coba_mikrofon: function () {
@@ -405,6 +413,13 @@
       else mulaiProses[id] = Date.now();
       return janji(keadaanProses(id));
     },
+    peta_pikiran: function (id) {
+      var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 140" width="640" height="140" font-family="Arial" font-size="13"><rect width="640" height="140" fill="#FFFFFF"/><rect x="24" y="50" width="190" height="40" rx="8" fill="#1D4ED8"/><text x="36" y="75" fill="#FFFFFF" font-weight="600">Rapat contoh</text><path d="M214,70 C260,70 260,70 304,70" stroke="#9AA5B8" fill="none"/><rect x="304" y="50" width="230" height="40" rx="8" fill="#E8EEFD" stroke="#1D4ED8"/><text x="316" y="75" font-weight="600">Pembukaan  [00:00]</text></svg>';
+      return janji({ ada: !!sudahDiproses[id], svg: svg, lebar: 640, tinggi: 140, cabang: 1 });
+    },
+    simpan_peta: function () { return janji({ ok: true, nama: 'Peta-contoh.png' }); },
+    abaikan_tebakan: function (id) { tebakanDiabaikan[id] = true; return janji(rapat(id)); },
+    tebak_nama: function (id) { delete tebakanDiabaikan[id]; return janji(rapat(id)); },
     atur_nama: function (id, label, baru) { nama[label] = baru.trim() || label; return janji(rapat(id)); },
     teks_transkrip: function () { return janji(SEGMEN.map(function (s) { return '[' + jam(s[0]) + '] ' + namaDari(s[1]) + ': ' + s[2]; }).join('\n')); },
     teks_paket: function () { return janji('PERINTAH TEMPLATE\n\nTRANSKRIP\n...'); },
@@ -439,6 +454,7 @@
     hapus_kunci: function (kode) {
       delete awan.kunci[kode];
       if (awan.penyedia === kode) awan.penyedia = 'lokal';
+      if (awan.suara === kode) awan.suara = 'lokal';
       return janji(Object.assign({ ok: true }, statusAwan()));
     },
     pilih_penyedia: function (kode, konfirmasi) {
@@ -458,9 +474,14 @@
     pilih_transkrip: function (kode, konfirmasi) {
       if (kode === 'lokal') { awan.suara = 'lokal'; return janji(Object.assign({ ok: true }, statusAwan())); }
       var d = SUARA.filter(function (x) { return x[0] === kode; })[0];
-      if (!awan.kunci[kode]) return janji({ ok: false, pesan: 'Simpan kunci ' + d[1] + ' dulu (di Penyedia ringkasan).' });
+      if (!awan.kunci[kode]) return janji({ ok: false, pesan: 'Simpan kunci ' + d[1] + ' dulu (' + (kode === 'deepgram' ? 'di kolom kunci pada blok ini' : 'di Penyedia ringkasan') + ').' });
       if (!konfirmasi && !awan.suaraSetuju[kode]) return janji({ ok: false, perlu_konfirmasi: true, nama: d[1] });
       awan.suara = kode; awan.suaraSetuju[kode] = true;
+      return janji(Object.assign({ ok: true }, statusAwan()));
+    },
+    atur_bahasa_suara: function (bahasa) {
+      if (bahasa !== 'id' && bahasa !== 'multi') return janji({ ok: false, pesan: 'Bahasa tidak dikenal.' });
+      awan.bahasaDeepgram = bahasa;
       return janji(Object.assign({ ok: true }, statusAwan()));
     },
     atur_model_suara: function (kode, model) { awan.modelSuara[kode] = model; return janji(Object.assign({ ok: true }, statusAwan())); },

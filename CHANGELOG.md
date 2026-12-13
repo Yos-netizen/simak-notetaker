@@ -2,7 +2,7 @@
 
 Setiap versi ditulis dengan bahasa sehari-hari dulu, lalu rincian teknis di bagian "Teknis".
 
-## 0.13.1 (03-12-2026)
+## 0.15.2 (13-12-2026)
 
 ### Yang berubah, dengan bahasa awam
 
@@ -16,6 +16,44 @@ Setiap versi ditulis dengan bahasa sehari-hari dulu, lalu rincian teknis di bagi
 - Alasan: `webview.start` tidak memberi ikon pada jendela WinForms, sehingga ikon jendela mengikuti ikon `Simak.exe` (atau Python bila dijalankan dari kode). Ikon sebuah exe juga di-cache Windows per berkas.
 - `Simak.iss`: `ChangesAssociations=yes` agar pemasang memanggil `SHChangeNotify(SHCNE_ASSOCCHANGED)`. Tidak ada asosiasi berkas yang didaftarkan.
 - Tes baru di `tests/test_identitas.py` (pemanggilan `WM_SETICON` dengan `user32` palsu, pemuatan dari jalankan_simak, direktif pemasang).
+
+## 0.15.1 (06-12-2026)
+
+### Yang berubah, dengan bahasa awam
+
+- **Tombol rekam dekat judul.** Jeda, Stop dan simpan, dan tombol jendela mini kini satu baris dengan judul rapat di bagian atas layar rekam, dan tetap terlihat saat halaman digulir.
+- **Jendela mini yang diciutkan jadi kotak kecil berisi logo Simak.** Titik di sudutnya merah saat merekam dan abu-abu saat dijeda. Waktu rekaman ada di tooltip.
+
+### Teknis
+
+- Kelas body `pil` diganti `mode-kotak` karena bentrok dengan kelas `.pil` untuk lencana. `UKURAN_PIL` menjadi 48 x 48.
+
+## 0.15.0 (05-12-2026)
+
+### Yang berubah, dengan bahasa awam
+
+- **Keterangan mesin transkrip dan lamanya.** Di samping keterangan ringkasan kini tertulis transkrip dikerjakan oleh Deepgram (awan) atau Whisper (laptop), berapa lama, dan bila Deepgram gagal lalu dialihkan ke laptop. Sebelumnya hasil Deepgram salah ditulis sebagai Whisper.
+- **Simak menebak nama pembicara.** Dari isi percakapan: orang dipersilakan bicara dengan menyebut namanya, terima kasih sesudah bicara, atau memperkenalkan diri. Tebakan muncul beserta kutipan buktinya, tidak pernah dipasang sendiri; Yos memilih Pakai atau Abaikan, atau minta Simak menebak ulang. Dihitung di laptop tanpa AI, aman untuk rapat Rahasia.
+- **Peta pikiran pembicaraan.** Tab baru "Peta pikiran" menyusun topik rapat, siapa yang bicara, keputusan, dan tindak lanjut. Bisa disimpan sebagai gambar PNG atau teks Markdown. Tanpa AI tambahan.
+
+### Teknis
+
+- Database versi 7: tabel `tebakan_nama`. Cadangan otomatis sebelum migrasi.
+- Modul baru `notula/tebak_nama.py` dan `notula/mindmap.py`; antrean mencatat `mesin_transkrip` dan `detik_transkrip`.
+- Tes baru: `test_label_mesin`, `test_tebak_nama`, `test_tebakan_simpan`, `test_mindmap`.
+
+## 0.14.0 (05-12-2026)
+
+### Yang berubah, dengan bahasa awam
+
+- **Transkrip lewat Deepgram** sebagai pilihan baru di Pengaturan > AI dan transkrip, bagian Transkrip suara. Deepgram hanya membuat transkrip; ringkasan tetap lewat penyedia ringkasan Simak. Kuncinya dimasukkan langsung di bagian itu, dan ada pilihan bahasa rapat (Indonesia atau Campur bahasa). Simak meminta Deepgram tidak menyimpan suara dan tidak memakainya melatih model. Rapat Rahasia tidak pernah dikirim, dan bila layanan gagal transkrip dikerjakan di laptop. Whisper di laptop tetap bawaan.
+- **Perbaikan:** dua kolom kunci di Pengaturan tidak lagi bisa tertukar.
+- **Keamanan:** bila layanan transkrip mengalihkan permintaan ke alamat lain, kunci tidak ikut terkirim (berlaku juga untuk Groq dan OpenAI).
+
+### Teknis
+
+- `TranskriptorDeepgram` di `notula/transkrip_awan.py` (Nova-3, `/v1/listen`, `smart_format`, `utterances`, `keyterm` dari glosarium, `mip_opt_out=true` selalu). `_PEMBUKA` dengan `_TanpaPengalihan` menolak redirect. `LAYANAN_SUARA` di `layanan.py`, pengaturan `bahasa_deepgram`.
+- Tes baru `tests/test_deepgram.py` (server tiruan).
 
 ## 0.13.0 (01-12-2026)
 

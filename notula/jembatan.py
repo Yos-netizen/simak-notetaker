@@ -23,10 +23,10 @@ from pathlib import Path
 from notula import ai_lokal, banding_mesin, identitas, perangkat, unduh, ekspor, glosarium, impor, lokasi, mesin_openvino, pengaturan, penyedia, putar
 from notula import kunci as brankas
 from notula.antrean import AKTIF, NAMA_LANGKAH, persen
-from notula import data_pindah, notulen_lengkap, transkrip_awan
-from notula.transkrip_awan import SUARA
-from notula.layanan import (LAYANAN, POLA_MODEL_AWAN, alamat_layanan, alamat_lainnya_valid, model_layanan,
-                            model_usang, nama_layanan)
+from notula import data_pindah, mindmap, notulen_lengkap, transkrip_awan
+from notula.transkrip_awan import BAHASA_DEEPGRAM, SUARA
+from notula.layanan import (LAYANAN, LAYANAN_SUARA, POLA_MODEL_AWAN, alamat_layanan, alamat_lainnya_valid, info_suara,
+                            model_layanan, model_usang, nama_layanan)
 from notula.glosarium import tambah_istilah
 from notula.notulen import susun_paket
 from notula.perekam import NAMA_MIKROFON, NAMA_SISTEM, berkas_audio, file_audio, perbaiki_opus, perbaiki_wav
@@ -38,7 +38,7 @@ from notula.template import ALIAS, ambil_template, daftar_template
 from notula.transkripsi import jam, jumlah_thread, teks_berlabel
 
 NAMA_APLIKASI = "Simak"
-VERSI = "0.13.1"
+VERSI = "0.15.2"
 BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
 # Token pembicara-1 sampai pembicara-8 di Design System Simak (terbaca di atas kartu dan stabilo);
 # diulang bila pembicara lebih dari delapan
@@ -129,6 +129,25 @@ def nama_sumber(model):
     return f"AI di laptop: {model}"
 
 
+def nama_mesin_transkrip(info):
+    """Label mesin transkrip untuk layar, dari catatan antrean. None bila rapat lama tanpa catatan: tidak ditebak."""
+    if not info:
+        return None
+    mesin, nama = info.get("mesin"), info.get("nama") or "awan"
+    return {"awan": f"{nama} (awan)", "lokal": "Whisper (laptop)",
+            "cadangan": f"Whisper (laptop, cadangan karena {nama} gagal)",
+            "sebagian": f"{nama} (awan), sisanya Whisper (laptop)"}.get(mesin)
+
+
+def format_lama(detik):
+    """'2 menit 10 detik' untuk keterangan lama proses."""
+    detik = max(0, int(round(detik)))
+    if detik < 60:
+        return f"{detik} detik"
+    menit, sisa = divmod(detik, 60)
+    return f"{menit} menit {sisa} detik" if sisa else f"{menit} menit"
+
+
 def ukuran_mb(paths):
     """Total ukuran file dan folder dalam MB (satu angka di belakang koma)."""
     total = 0
@@ -191,6 +210,7 @@ def keterangan_proses(baris):
         "nama_langkah": NAMA_LANGKAH.get(baris["langkah"], baris["langkah"]),
         "persen": persen(baris), "pesan": baris["pesan"], "aktif": baris["status"] in AKTIF,
         "template": baris["hasil"].get("template_pilihan"),
+        "mesin_transkrip": nama_mesin_transkrip(baris["hasil"].get("mesin_transkrip")),
     }
 
 
@@ -412,7 +432,10 @@ class Jembatan:
             for s in segmen_asli:
                 jumlah[s.pembicara] += 1
             saran = simpan.saran_nama(r.id)
+            tebakan = simpan.ambil_tebakan(r.id)
             peserta = [{
+                "tebakan": ({**tebakan[label], "jam": jam(tebakan[label]["waktu"]), "yakin": round(tebakan[label]["yakin"] * 100)}
+                            if label in tebakan else None),
                 "label": label, "nama": nama.get(label, label), "inisial": inisial(nama.get(label, label)),
                 "warna": warna[label], "jumlah": jumlah[label],
                 "saran": {"nama": saran[label][0], "persen": round(saran[label][1] * 100)} if label in saran else None,
@@ -440,6 +463,9 @@ class Jembatan:
                 "peserta": peserta, "segmen": segmen, "templates": templates,
                 "template_awal": sudah[0] if sudah else bawaan,
                 "catatan_awan": hasil_proses.get("catatan_awan", ""),
+                "transkrip_info": ({"label": nama_mesin_transkrip(hasil_proses.get("mesin_transkrip")),
+                                    "lama": format_lama(hasil_proses["detik_transkrip"]) if "detik_transkrip" in hasil_proses else None}
+                                   if nama_mesin_transkrip(hasil_proses.get("mesin_transkrip")) else None),
                 "momen": momen, "bab": bab, "tugas_selesai": sorted(simpan.tugas_selesai(r.id)),
                 "proses": keterangan_proses(baris),
                 "usulan_istilah": hasil_proses.get("usulan_istilah", []),
@@ -714,10 +740,15 @@ class Jembatan:
             tersimpan = simpan.ambil_ringkasan(rapat_id, kode)
             if tersimpan is None:
                 return {"ada": False}
+            baris = simpan.ambil_antrean(rapat_id)
+            # Waktu ringkasan tersimpan satu per rapat: tampilkan hanya untuk template yang dibuat terakhir
+            detik = (baris["hasil"].get("detik_ringkasan")
+                     if baris and baris["hasil"].get("template") == kode else None)
             sekarang = list(dict.fromkeys(s.pembicara for s in simpan.segmen_bernama(rapat_id)))
             return {
                 "ada": True, "isi": tersimpan["isi"], "masalah": tersimpan["masalah"],
                 "sumber": nama_sumber(tersimpan["model"]),
+                "lama": format_lama(detik) if detik is not None else None,
                 # Nama pembicara diganti sesudah ringkasan dibuat: ringkasan masih memakai nama lama
                 "nama_berubah": bool(tersimpan["peserta"]) and sekarang != tersimpan["peserta"],
                 "diubah": tersimpan["diubah"], "jumlah_riwayat": len(simpan.daftar_riwayat_ringkasan(rapat_id, kode)),
@@ -860,6 +891,23 @@ class Jembatan:
             simpan.tutup()
         self._koreksi = dict(k, usulan=None, perubahan=[], masalah_baru=[])
         return dict(self.ambil_ringkasan(rapat_id, kode), ok=True)
+
+    def abaikan_tebakan(self, rapat_id, label):
+        simpan = self._buka()
+        try:
+            simpan.abaikan_tebakan(rapat_id, label)
+        finally:
+            simpan.tutup()
+        return self.ambil_rapat(rapat_id)
+
+    def tebak_nama(self, rapat_id):
+        """Tebak ulang nama pembicara dari isi transkrip (untuk rapat lama atau setelah transkrip dibetulkan)."""
+        simpan = self._buka()
+        try:
+            simpan.tebak_nama(rapat_id)
+        finally:
+            simpan.tutup()
+        return self.ambil_rapat(rapat_id)
 
     def atur_nama(self, rapat_id, label, nama):
         simpan = self._buka()
@@ -1065,6 +1113,56 @@ class Jembatan:
             path = ekspor.simpan_berkas(md, path)
         except PermissionError:
             return {"ok": False, "pesan": "File tidak bisa ditulis. Mungkin sedang terbuka di Word; tutup dulu, lalu coba lagi."}
+        return {"ok": True, "path": str(path), "nama": path.name}
+
+    def _peta(self, rapat_id, kode):
+        """(rapat, peta) dari bab, pembicara, dan ringkasan template `kode`. Dihitung di laptop, tanpa AI."""
+        simpan = self._buka()
+        try:
+            r = simpan.ambil_rapat(rapat_id)
+            ring = simpan.ambil_ringkasan(rapat_id, kode)
+            return r, mindmap.susun_peta(r.judul, simpan.ambil_bab(rapat_id), simpan.segmen_bernama(rapat_id), ring["isi"] if ring else "")
+        finally:
+            simpan.tutup()
+
+    def peta_pikiran(self, rapat_id, kode):
+        """Peta pikiran rapat untuk layar: {'ada': bool, 'svg': str}. 'ada' False bila belum ada bab atau ringkasan."""
+        _, peta = self._peta(rapat_id, kode)
+        if not peta["cabang"]:
+            return {"ada": False}
+        svg, lebar, tinggi = mindmap.ke_svg(peta)
+        return {"ada": True, "svg": svg, "lebar": lebar, "tinggi": tinggi, "cabang": len(peta["cabang"])}
+
+    def simpan_peta(self, rapat_id, kode, format, png_base64=None):
+        """Simpan peta pikiran sebagai PNG (gambar dibuat tampilan dan dikirim sebagai base64) atau Markdown."""
+        if format not in ("png", "md"):
+            return {"ok": False, "pesan": "Format tidak dikenal."}
+        r, peta = self._peta(rapat_id, kode)
+        if not peta["cabang"]:
+            return {"ok": False, "pesan": "Peta belum ada: rapat ini belum punya bab atau ringkasan."}
+        isi = None
+        if format == "png":
+            try:
+                isi = base64.b64decode(png_base64 or "", validate=True)
+            except (ValueError, TypeError):
+                isi = b""
+            if not isi.startswith(b"\x89PNG") or len(isi) > 30 * 1024 * 1024:
+                return {"ok": False, "pesan": "Gambar peta tidak bisa dibuat. Coba lagi."}
+        nama = re.sub(r"[^\w]+", "-", r.judul, flags=re.UNICODE).strip("-")[:60] or "Rapat"
+        akhiran = ".png" if format == "png" else ".md"
+        path = self._dialog("SAVE_DIALOG", directory=str(Path.home() / "Documents"),
+                            save_filename=f"Peta-{nama}-{r.mulai:%d-%m-%Y}{akhiran}",
+                            file_types=("Gambar PNG (*.png)",) if format == "png" else ("Markdown (*.md)",))
+        if path is None:
+            return {"ok": False, "batal": True}
+        path = path.with_suffix(akhiran)
+        try:
+            if format == "png":
+                path.write_bytes(isi)
+            else:
+                path.write_text(mindmap.ke_markdown(peta), encoding="utf-8")
+        except OSError:
+            return {"ok": False, "pesan": "File tidak bisa ditulis. Pilih lokasi lain atau tutup berkas yang sedang terbuka."}
         return {"ok": True, "path": str(path), "nama": path.name}
 
     def _boleh_diubah(self, simpan, rapat_id):
@@ -1388,10 +1486,14 @@ class Jembatan:
         """Transkrip suara lewat awan: pilihan, persetujuan audio, dan layanan yang punya endpoint transkripsi."""
         pilihan = atur.get("transkrip_awan") or "lokal"
         setuju = atur.get("awan_suara_setuju") or []
+        bahasa = atur.get("bahasa_deepgram")
         return {"pilihan": pilihan, "aktif": transkrip_awan.suara_boleh(atur),
                 "nama": nama_layanan(pilihan) if pilihan in SUARA else "Whisper di laptop",
+                "bahasa_deepgram": bahasa if bahasa in BAHASA_DEEPGRAM else "id",
                 "layanan": [{"kode": k, "nama": nama_layanan(k), "ada_kunci": self._ada_kunci(k), "disetujui": k in setuju,
-                             "model": transkrip_awan.model_suara(k, atur), "model_bawaan": LAYANAN[k]["suara_model"]}
+                             "model": transkrip_awan.model_suara(k, atur), "model_bawaan": info_suara(k)["suara_model"],
+                             "khusus_suara": k in LAYANAN_SUARA, "situs": info_suara(k)["situs"],
+                             "harga": info_suara(k)["harga"], "catatan": info_suara(k).get("catatan", "")}
                             for k in SUARA]}
 
     def pilih_transkrip(self, kode, konfirmasi=False):
@@ -1402,7 +1504,8 @@ class Jembatan:
         if kode not in SUARA:
             return {"ok": False, "pesan": "Layanan ini belum punya transkripsi."}
         if not self._ada_kunci(kode):
-            return {"ok": False, "pesan": f"Simpan kunci {nama_layanan(kode)} dulu (di Penyedia ringkasan)."}
+            tempat = "di kolom kunci pada blok ini" if kode in LAYANAN_SUARA else "di Penyedia ringkasan"
+            return {"ok": False, "pesan": f"Simpan kunci {nama_layanan(kode)} dulu ({tempat})."}
         atur = pengaturan.baca()
         if not (konfirmasi or kode in (atur.get("awan_suara_setuju") or [])):
             return {"ok": False, "perlu_konfirmasi": True, "nama": nama_layanan(kode)}
@@ -1416,6 +1519,13 @@ class Jembatan:
         daftar = dict(pengaturan.baca().get("model_suara") or {})
         daftar[kode] = model
         pengaturan.simpan({"model_suara": daftar})
+        return dict(self.status_awan(), ok=True)
+
+    def atur_bahasa_suara(self, bahasa):
+        """Bahasa transkrip Deepgram: id (bawaan) atau multi untuk rapat yang bercampur bahasa."""
+        if bahasa not in BAHASA_DEEPGRAM:
+            return {"ok": False, "pesan": "Bahasa tidak dikenal."}
+        pengaturan.simpan({"bahasa_deepgram": bahasa})
         return dict(self.status_awan(), ok=True)
 
     def uji_suara(self, kode):
@@ -1449,7 +1559,7 @@ class Jembatan:
 
     def buka_situs(self, kode):
         """Buka halaman pembuatan kunci di browser. Alamatnya hanya dari daftar tetap, bukan dari tampilan."""
-        situs = LAYANAN.get(kode, {}).get("situs")
+        situs = (LAYANAN.get(kode) or LAYANAN_SUARA.get(kode) or {}).get("situs")
         if not situs:
             return {"ok": False}
         webbrowser.open("https://" + situs)
@@ -1457,7 +1567,7 @@ class Jembatan:
 
     def simpan_kunci(self, kode, nilai):
         """Simpan kunci layanan di Windows Credential Manager. Hasilnya tidak pernah memuat kunci."""
-        if kode not in LAYANAN:
+        if kode not in LAYANAN and kode not in LAYANAN_SUARA:
             return {"ok": False, "pesan": "Layanan tidak dikenal."}
         nilai = (nilai or "").strip()
         if not 20 <= len(nilai) <= 300 or any(c.isspace() for c in nilai):
@@ -1469,7 +1579,7 @@ class Jembatan:
         return dict(self.status_awan(), ok=True)
 
     def hapus_kunci(self, kode):
-        if kode in LAYANAN:
+        if kode in LAYANAN or kode in LAYANAN_SUARA:
             try:
                 brankas.hapus(self._nama_kunci(kode))
             except OSError:

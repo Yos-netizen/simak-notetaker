@@ -23,7 +23,7 @@ TAMPILAN = lokasi.PROGRAM / "notula" / "tampilan"
 HALAMAN = TAMPILAN / "index.html"
 HALAMAN_MINI = TAMPILAN / "mini.html"
 UKURAN_MINI = (330, 168)  # dalam ukuran halaman (CSS); dikalikan skala layar saat jendela dibuat
-UKURAN_PIL = (150, 40)
+UKURAN_PIL = (48, 48)  # kotak berisi logo Simak saja
 
 
 def buat_jendela(jembatan, **tambahan):

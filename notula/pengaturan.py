@@ -23,9 +23,10 @@ BAWAAN = {
     "skala_tampilan": 1.0,  # Ctrl + dan Ctrl - di Simak; 0,75 sampai 1,5
     "penyedia": "lokal",  # lokal (Ollama) atau gemini (awan, dengan cadangan Ollama); lihat penyedia.py
     "model_gemini": "gemini-3.6-flash",
-    "transkrip_awan": "",  # kode layanan untuk transkrip suara lewat awan (groq, openai), kosong = di laptop
+    "transkrip_awan": "",  # kode layanan untuk transkrip suara lewat awan (groq, openai, deepgram), kosong = di laptop
     "awan_suara_setuju": [],  # layanan yang sudah disetujui menerima rekaman suara
     "model_suara": {},  # nama model transkrip per layanan
+    "bahasa_deepgram": "id",  # bahasa transkrip Deepgram: id, atau multi untuk rapat bercampur bahasa
     "awan_setuju": [],  # kode layanan awan yang sudah disetujui peringatan privasinya
     "model_layanan": {},  # nama model per layanan awan selain Gemini
     "alamat_lainnya": "",  # alamat https untuk layanan lain yang kompatibel OpenAI

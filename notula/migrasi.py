@@ -13,7 +13,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-VERSI_TERBARU = 6
+VERSI_TERBARU = 7
 
 # Template lama yang sudah digabung (sama dengan template.ALIAS)
 ALIAS_TEMPLATE = {"notulen-lai": "notulen", "notulen-formal": "notulen"}
@@ -161,6 +161,23 @@ SKEMA_V6 = [
     "ALTER TABLE ringkasan ADD COLUMN diubah TEXT NOT NULL DEFAULT ''",
 ]
 
+SKEMA_V7 = [
+    # Tebakan nama pembicara dari isi transkrip (disebut, dipersilakan bicara, memperkenalkan diri). Hanya tebakan:
+    # nama baru dipasang bila pemakai menyetujuinya. status: baru, diabaikan
+    """CREATE TABLE tebakan_nama (
+        rapat_id INTEGER NOT NULL REFERENCES rapat(id) ON DELETE CASCADE,
+        label TEXT NOT NULL,
+        nama TEXT NOT NULL,
+        sumber TEXT NOT NULL,
+        bukti TEXT NOT NULL,
+        waktu REAL NOT NULL,
+        yakin REAL NOT NULL,
+        status TEXT NOT NULL DEFAULT 'baru',
+        PRIMARY KEY (rapat_id, label)
+    )""",
+]
+
+
 def _ke_versi_1(db):
     for perintah in SKEMA_V1:
         db.execute(perintah)
@@ -205,8 +222,13 @@ def _ke_versi_6(db):
         db.execute(perintah)
 
 
+def _ke_versi_7(db):
+    for perintah in SKEMA_V7:
+        db.execute(perintah)
+
+
 # LANGKAH[n] memindahkan database dari versi n-1 ke versi n
-LANGKAH = {1: _ke_versi_1, 2: _ke_versi_2, 3: _ke_versi_3, 4: _ke_versi_4, 5: _ke_versi_5, 6: _ke_versi_6}
+LANGKAH = {1: _ke_versi_1, 2: _ke_versi_2, 3: _ke_versi_3, 4: _ke_versi_4, 5: _ke_versi_5, 6: _ke_versi_6, 7: _ke_versi_7}
 
 
 def ada_rapat(db):
