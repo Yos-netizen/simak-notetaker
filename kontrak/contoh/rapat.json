@@ -1,0 +1,27 @@
+{
+  "format": "simak-paket",
+  "versi": 1,
+  "uid": "0b7e4a52-6c1d-4c7e-9f33-5b2e8a1d9c40",
+  "judul": "Rapat panitia contoh",
+  "mulai": "2026-12-13T09:30:00+07:00",
+  "durasi_detik": 125.0,
+  "jenis": "tatap_muka",
+  "rahasia": false,
+  "perangkat": "Android",
+  "momen": [
+    {
+      "detik": 12.5,
+      "jenis": "tanda",
+      "teks": ""
+    },
+    {
+      "detik": 47.0,
+      "jenis": "catatan",
+      "teks": "Anggaran naik 10 persen"
+    }
+  ],
+  "audio": {
+    "berkas": "audio.ogg",
+    "tipe": "audio/ogg"
+  }
+}

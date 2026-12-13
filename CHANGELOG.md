@@ -2,6 +2,24 @@
 
 Setiap versi ditulis dengan bahasa sehari-hari dulu, lalu rincian teknis di bagian "Teknis".
 
+## 0.16.0 (13-12-2026)
+
+### Yang berubah, dengan bahasa awam
+
+- **Impor rekaman kini bisa membuka paket dari Simak Android.** Di HP kamu merekam rapat tatap muka dan mengetik catatan, lalu membagikan paket `.simak` lewat menu Bagikan (Quick Share, kabel USB, atau aplikasi lain). Di Simak Windows, pilih Impor rekaman lalu berkas `.simak` itu. Simak membuat rapat baru lengkap dengan catatan dan tanda momen yang kamu buat di HP, lalu memprosesnya seperti rekaman lain. Tidak ada server: paket hanya berpindah kalau kamu membagikannya.
+- Tanda Rahasia dari HP ikut. Rapat yang ditandai Rahasia di HP tetap Rahasia di Simak Windows.
+- Rekaman berformat OGG (Opus) juga bisa dipilih di Impor rekaman.
+- Paket yang rusak, terlalu besar, atau dibuat oleh Simak yang lebih baru ditolak dengan pesan yang jelas. Paket yang sama tidak diimpor dua kali.
+- **Aplikasi Android (versi awal, belum dirilis).** Folder `android/` berisi Simak Android 0.1.0: merekam dengan jeda, catatan ketik dan tanda momen, impor berkas suara, tema dan warna aksen yang sama dengan Simak Windows, dan Bagikan paket. Aplikasi ini sengaja tidak punya izin internet. APK uji dibangun otomatis di GitHub.
+
+### Teknis
+
+- Modul baru `notula/paket_hp.py` (`baca_paket`, `salin_audio`) dan `Jembatan.impor_paket`. `impor_file` meneruskan berkas `.simak` ke sana. Paket dibaca tanpa diekstrak: nama berkas suara harus aman dan berakhiran yang didukung, ukuran suara paling banyak 2 GB, `rapat.json` paling banyak 512 KB, momen paling banyak 2000, catatan 500 huruf.
+- Jenis `online` disimpan sebagai jalur `sistem.wav`; selain itu (termasuk kosong dan `campuran`, karena HP hanya punya satu jalur) sebagai `mikrofon.wav` dengan jenis `tatap_muka`. Catatan diketik menjadi momen `catatan` (sudah dikirim ke AI sebagai petunjuk bagian penting).
+- Format paket: `kontrak/paket-simak.md` dan contoh `kontrak/contoh/rapat.json`, diuji di `tests/test_paket_hp.py` dan `PaketSimakTest.kt`.
+- Warna Android dibuat dari `gaya.css` oleh `pemasang/buat_token_android.py` (`TokenSimak.kt`); `tests/test_token_android.py` memastikan keduanya sama, urutan aksen sama dengan Windows, dan kontras tombol dan teks aksen tetap di atas 4,5 banding 1.
+- Alur baru `.github/workflows/bangun-android.yml`: tes Python, tes JVM (`testDebugUnitTest`), APK debug, dan pemeriksaan bahwa APK tidak meminta izin internet.
+
 ## 0.15.2 (13-12-2026)
 
 ### Yang berubah, dengan bahasa awam

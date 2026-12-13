@@ -1067,7 +1067,7 @@
       '<button type="button" class="kartu-pilihan" data-aksi="rekam"><span style="width:44px;height:44px;border-radius:50%;background:var(--rekam);display:flex;align-items:center;justify-content:center"><span class="titik-putih" style="width:14px;height:14px"></span></span>' +
       '<b>Rekam rapat pertama</b><span>Mikrofon dan suara peserta Zoom, Meet, atau Teams terekam bersama. Tanpa bot.</span></button>' +
       '<button type="button" class="kartu-pilihan putus" data-aksi="impor"><span style="width:44px;height:44px;border-radius:12px;background:var(--nila-muda);color:var(--nila);display:flex;align-items:center;justify-content:center">' + ikon.impor + '</span>' +
-      '<b>Impor rekaman</b><span>MP3, M4A, WAV, MP4, termasuk rekaman Zoom dan Fathom.</span></button>' +
+      '<b>Impor rekaman</b><span>MP3, M4A, WAV, MP4, OGG, termasuk rekaman Zoom dan Fathom, dan paket .simak dari Simak Android.</span></button>' +
       '</div></div></div>';
   }
 
@@ -2273,7 +2273,7 @@
       api.impor_rekaman().then(function (h) {
         if (h.batal) return;
         if (!h.ok) { beriTahu(h.pesan); return; }
-        beriTahu('Rekaman diimpor (' + h.durasi + ').' + (h.diproses ? ' Simak memprosesnya di latar belakang.' : ''));
+        beriTahu('Rekaman diimpor (' + h.durasi + ').' + (h.momen ? ' ' + h.momen + ' catatan dan tanda ikut.' : '') + (h.diproses ? ' Simak memprosesnya di latar belakang.' : ''));
         keadaan.pilih = h.rapat_id;
         return muatDaftar().then(function () { return bukaRapat(h.rapat_id); });
       });
