@@ -166,6 +166,15 @@ private fun Aplikasi(
             }
         }
     }
+    LaunchedEffect(Unit) {
+        val pulih = withContext(Dispatchers.IO) {
+            gudang.pulihkan(StatusRekam.keadaan.value.uid) { ImporAudio.durasiBerkas(it) }
+        }
+        if (pulih.isNotEmpty()) {
+            segarkan()
+            pesan = if (pulih.size == 1) "Satu rekaman yang terputus sudah dipulihkan." else "${pulih.size} rekaman yang terputus sudah dipulihkan."
+        }
+    }
     LaunchedEffect(uriMasuk) { uriMasuk?.let { impor(it); onUriDipakai() } }
 
     val pilihBerkas = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { impor(it) } }

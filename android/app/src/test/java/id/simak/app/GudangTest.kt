@@ -106,6 +106,38 @@ class GudangTest {
     }
 
     @Test
+    fun `rekaman terputus dipulihkan, yang berisi catatan dipertahankan, dan yang kosong dibuang`() {
+        val g = gudang()
+        val ada = g.buat("Ada suara")
+        File(g.folder(ada.uid), "audio.ogg").writeBytes(ByteArray(100))
+        val catatanSaja = g.buat("Hanya catatan")
+        g.tambahMomen(catatanSaja.uid, Momen(9.0, Momen.CATATAN, "penting"))
+        val kosong = g.buat("Kosong")
+        val berjalan = g.buat("Sedang berjalan")
+        File(g.folder(berjalan.uid), "audio.ogg").writeBytes(ByteArray(100))
+
+        val pulih = g.pulihkan(kecuali = berjalan.uid) { 42.5 }
+
+        assertEquals(listOf(ada.uid), pulih)
+        assertTrue(g.ambil(ada.uid)!!.selesai)
+        assertEquals(42.5, g.ambil(ada.uid)!!.durasiDetik!!, 0.0)
+        assertNotNull(g.ambil(catatanSaja.uid))
+        assertFalse(g.ambil(catatanSaja.uid)!!.selesai)
+        assertNull(g.ambil(kosong.uid))
+        assertFalse(g.ambil(berjalan.uid)!!.selesai)
+    }
+
+    @Test
+    fun `durasi pulihan memakai momen terakhir bila suara tidak terbaca`() {
+        val g = gudang()
+        val r = g.buat("Putus")
+        g.tambahMomen(r.uid, Momen(30.0, Momen.TANDA))
+        File(g.folder(r.uid), "audio.ogg").writeBytes(ByteArray(100))
+        g.pulihkan(null) { null }
+        assertEquals(30.0, g.ambil(r.uid)!!.durasiDetik!!, 0.0)
+    }
+
+    @Test
     fun `hapus menghilangkan folder dan isinya`() {
         val g = gudang()
         val r = g.buat("Hapus")

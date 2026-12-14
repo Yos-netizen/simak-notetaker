@@ -10,7 +10,7 @@ Setiap versi ditulis dengan bahasa sehari-hari dulu, lalu rincian teknis di bagi
 - Tanda Rahasia dari HP ikut. Rapat yang ditandai Rahasia di HP tetap Rahasia di Simak Windows.
 - Rekaman berformat OGG (Opus) juga bisa dipilih di Impor rekaman.
 - Paket yang rusak, terlalu besar, atau dibuat oleh Simak yang lebih baru ditolak dengan pesan yang jelas. Paket yang sama tidak diimpor dua kali.
-- **Aplikasi Android (versi awal, belum dirilis).** Folder `android/` berisi Simak Android 0.1.0: merekam dengan jeda, catatan ketik dan tanda momen, impor berkas suara, tema dan warna aksen yang sama dengan Simak Windows, dan Bagikan paket. Aplikasi ini sengaja tidak punya izin internet. APK uji dibangun otomatis di GitHub.
+- **Aplikasi Android (versi awal, belum dirilis).** Folder `android/` berisi Simak Android 0.1.0: merekam dengan jeda, catatan ketik dan tanda momen, impor berkas suara, pemulihan rekaman yang terputus saat aplikasi dibuka lagi, tema dan warna aksen yang sama dengan Simak Windows, dan Bagikan paket. Aplikasi ini sengaja tidak punya izin internet. APK uji dibangun otomatis di GitHub.
 
 ### Teknis
 

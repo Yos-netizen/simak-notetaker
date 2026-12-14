@@ -32,6 +32,19 @@ object ImporAudio {
         }
     }
 
+    /** Durasi berkas suara di penyimpanan Simak, atau null bila tidak terbaca. */
+    fun durasiBerkas(berkas: File): Double? {
+        val r = MediaMetadataRetriever()
+        return try {
+            r.setDataSource(berkas.absolutePath)
+            r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()?.takeIf { it > 0 }?.let { it / 1000.0 }
+        } catch (e: Exception) {
+            null
+        } finally {
+            r.release()
+        }
+    }
+
     private fun namaBerkas(konteks: Context, uri: Uri): String? =
         konteks.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
             if (it.moveToFirst()) it.getString(0) else null

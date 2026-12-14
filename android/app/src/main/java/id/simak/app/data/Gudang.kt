@@ -80,6 +80,28 @@ class Gudang(
     /** Rapat yang rekamannya terputus (HP mati, aplikasi ditutup paksa): punya suara tetapi belum ditandai selesai. */
     fun terputus(): List<Rapat> = daftar().filter { !it.selesai && it.asal == Rapat.ASAL_REKAM }
 
+    /**
+     * Pulihkan rekaman yang terputus (HP mati, aplikasi dihentikan sistem): yang sudah punya suara ditandai selesai dengan
+     * durasi dari [durasiAudio], atau dari momen terakhir bila durasi tidak terbaca. Rapat yang benar-benar kosong
+     * (tanpa suara dan tanpa catatan) dibuang karena tidak ada isi pemakai yang hilang; yang punya catatan dibiarkan.
+     * Rekaman yang sedang berjalan ([kecuali]) tidak disentuh. Mengembalikan uid yang dipulihkan.
+     */
+    fun pulihkan(kecuali: String?, durasiAudio: (File) -> Double?): List<String> {
+        val pulih = mutableListOf<String>()
+        for (r in terputus()) {
+            if (r.uid == kecuali) continue
+            val suara = File(folder(r.uid), "audio.ogg")
+            if (suara.isFile && suara.length() > 0) {
+                val durasi = durasiAudio(suara) ?: r.momen.maxOfOrNull { it.detik } ?: 0.0
+                selesaikan(r.uid, suara.name, durasi)
+                pulih += r.uid
+            } else if (r.momen.isEmpty()) {
+                hapus(r.uid)
+            }
+        }
+        return pulih
+    }
+
     private fun simpan(r: Rapat) {
         val berkas = File(folder(r.uid), "rapat.json")
         val sementara = File(berkas.parentFile, "rapat.json.tmp")

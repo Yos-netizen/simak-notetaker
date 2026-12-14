@@ -42,7 +42,16 @@ class PerekamService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            AKSI_MULAI -> mulai(intent.getStringExtra(EKSTRA_UID))
+            AKSI_MULAI -> {
+                // Android menuntut startForeground segera setelah startForegroundService, apa pun yang terjadi sesudahnya
+                buatSaluran()
+                mulaiLatar(notifikasi(jeda = StatusRekam.keadaan.value.jeda))
+                mulai(intent.getStringExtra(EKSTRA_UID))
+                if (perekam == null) {
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    stopSelf()
+                }
+            }
             AKSI_JEDA -> jeda()
             AKSI_LANJUT -> lanjut()
             AKSI_STOP -> berhenti()
@@ -55,8 +64,6 @@ class PerekamService : Service() {
         val gudang = (application as SimakApp).gudang
         val folder = gudang.folder(uidBaru)
         val tujuan = File(folder, NAMA_AUDIO)
-        buatSaluran()
-        mulaiLatar(notifikasi(jeda = false))
         try {
             @Suppress("DEPRECATION")
             val m = if (Build.VERSION.SDK_INT >= 31) MediaRecorder(this) else MediaRecorder()
@@ -72,7 +79,6 @@ class PerekamService : Service() {
             perekam = m
         } catch (e: Exception) {
             StatusRekam.setel(KeadaanRekam(galat = "Rekaman tidak bisa dimulai. Pastikan izin mikrofon aktif dan mikrofon tidak dipakai aplikasi lain."))
-            stopSelf()
             return
         }
         uid = uidBaru
@@ -167,7 +173,9 @@ class PerekamService : Service() {
     }
 
     private fun mulaiLatar(n: Notification) {
-        startForeground(ID_NOTIFIKASI, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+        // Jenis layanan "microphone" baru ada di Android 11 (API 30); di Android 10 layanan latar biasa sudah boleh memakai mikrofon
+        if (Build.VERSION.SDK_INT >= 30) startForeground(ID_NOTIFIKASI, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+        else startForeground(ID_NOTIFIKASI, n)
     }
 
     private fun perbaruiNotifikasi(jeda: Boolean) {
