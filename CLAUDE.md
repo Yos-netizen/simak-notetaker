@@ -23,7 +23,9 @@ notula/tampilan/   aplikasi.js, gaya.css, pratinjau.js (API tiruan), index.html,
 notula/data/       nama-indonesia.txt (daftar nama umum)
 konfigurasi/       template ringkasan; glosarium.contoh.txt (kamus pribadi tidak ikut repo)
 tests/  uji/ (skrip uji manual)  pemasang/ (PyInstaller dan Inno Setup)
+android/          Simak Android (Kotlin, Jetpack Compose); kontrak/ format paket .simak yang dibagi dengan Windows
 Data pengguna (rekaman, database, kamus, pengaturan) ada di %LOCALAPPDATA%\Simak, di luar repo.
+Android: .venv\Scripts\python pemasang\buat_token_android.py lalu di folder android: ./gradlew testDebugUnitTest assembleDebug
 
 ## Aturan untuk sesi cloud dan kontributor
 - Jangan menambahkan nama orang, nama lembaga atau program asli, judul atau isi rapat, kutipan
@@ -31,6 +33,7 @@ Data pengguna (rekaman, database, kamus, pengaturan) ada di %LOCALAPPDATA%\Simak
 - Contoh dan data uji harus fiktif (misalnya Rangga, Dania, Yayasan Karya Nusantara).
 - Jangan commit: data/, rekaman/, models/, *.db, audio, *.exe, glosarium.txt, berkas .env.
 - Kunci layanan hanya di Windows Credential Manager; jangan pernah menulisnya ke berkas.
+- Android: jangan commit kunci penandatanganan (*.jks, *.keystore) atau local.properties. Simak Android tidak boleh punya izin internet sampai ada keputusan tertulis (CI memeriksanya). Warna Android dibuat dari gaya.css lewat skrip, jangan diedit tangan di TokenSimak.kt.
 - Rapat bertanda Rahasia tidak boleh dikirim ke layanan awan; jangan melemahkan aturan ini.
 - Kerja di cabang terpisah, jangan push langsung ke main.
 - Tambahkan berkas dengan git add <path>, bukan git add . atau git add -A. Jangan force push.
