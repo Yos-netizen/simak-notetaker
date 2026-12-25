@@ -127,7 +127,17 @@ class Gudang(
 
         fun judulBawaan(waktu: OffsetDateTime) = "Rapat " + waktu.format(FORMAT_JUDUL)
 
-        fun rapatkan(teks: String, batas: Int = 120) = teks.trim().replace(Regex("\\s+"), " ").take(batas)
+        /** Satu baris bersih: karakter kontrol dan spasi berlebih dibuang, dipotong [batas] tanpa memecah emoji. */
+        fun rapatkan(teks: String, batas: Int = 120): String =
+            potongAman(teks.replace(Regex("\\p{Cntrl}"), " ").trim().replace(Regex("\\s+"), " "), batas)
+
+        /** Memotong tanpa meninggalkan setengah pasangan surrogat (emoji yang terpotong tidak valid di UTF-8). */
+        fun potongAman(teks: String, batas: Int): String {
+            if (teks.length <= batas) return teks
+            var akhir = batas
+            if (akhir > 0 && Character.isHighSurrogate(teks[akhir - 1]) && Character.isLowSurrogate(teks[akhir])) akhir--
+            return teks.substring(0, akhir).trimEnd()
+        }
 
         /** "rapat_mitra-21-10.m4a" menjadi "rapat mitra 21 10", seperti impor rekaman di Simak Windows. */
         fun judulDariNama(nama: String): String =

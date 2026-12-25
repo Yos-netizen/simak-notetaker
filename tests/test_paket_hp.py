@@ -242,3 +242,61 @@ def test_contoh_kontrak_bersama_android_terbaca(tmp_path):
     assert p.durasi_detik == 125.0
     assert [(m.detik, m.jenis, m.teks) for m in p.momen] == [(12.5, "tanda", ""), (47.0, "catatan", "Anggaran naik 10 persen")]
     assert p.mulai == datetime.fromisoformat("2026-12-13T09:30:00+07:00").astimezone().replace(tzinfo=None)
+
+
+# Hasil uji coba merusak (verify, 25-12-2026): setiap kasus di bawah dulu menimbulkan galat atau salah tolak.
+
+def test_emoji_terpotong_dan_karakter_kontrol_dibersihkan(tmp_path):
+    data = rapat_json(judul="Rapat \ud83d akhir\x00\x07", momen=[{"detik": 1, "jenis": "catatan", "teks": "halo \ude00 ok\x01"}])
+    p = baca_paket(buat_paket(tmp_path, data))
+    assert p.judul == "Rapat ? akhir" and p.momen[0].teks == "halo ? ok"
+
+
+def test_impor_dengan_emoji_terpotong_berhasil_dan_tersimpan(jembatan, tmp_path):
+    data = rapat_json(judul="Rapat \ud83d", momen=[{"detik": 1, "jenis": "catatan", "teks": "x \ud83d y"}])
+    assert jembatan.impor_paket(buat_paket(tmp_path, data))["ok"]
+    assert len(jembatan.daftar_rapat()) == 1
+
+
+def test_json_bersarang_sangat_dalam_ditolak_dengan_pesan(tmp_path):
+    with pytest.raises(PaketTidakValid, match="rusak"):
+        baca_paket(buat_paket(tmp_path, mentah="[" * 400_000))
+
+
+def test_json_berawalan_bom_diterima(tmp_path):
+    assert baca_paket(buat_paket(tmp_path, mentah="\ufeff" + json.dumps(rapat_json()))).judul == "Rapat panitia contoh"
+
+
+@pytest.mark.parametrize("mulai", ["9999-12-31T23:59:59-12:00", "0001-01-01T00:00:00+14:00", "1500-01-01T00:00:00", "2500-01-01T00:00:00"])
+def test_tanggal_ekstrem_ditolak_dengan_pesan_bukan_galat(tmp_path, mulai):
+    with pytest.raises(PaketTidakValid, match="Waktu mulai"):
+        baca_paket(buat_paket(tmp_path, rapat_json(mulai=mulai)))
+
+
+def test_paket_sah_terbesar_menurut_kontrak_diterima(tmp_path):
+    momen = [{"detik": i / 10, "jenis": "catatan", "teks": "a" * paket_hp.BATAS_TEKS_MOMEN} for i in range(paket_hp.BATAS_MOMEN)]
+    assert len(baca_paket(buat_paket(tmp_path, rapat_json(momen=momen))).momen) == paket_hp.BATAS_MOMEN
+
+
+def test_dua_rekaman_berbeda_sejudul_semenit_sama_boleh_masuk_tapi_rekaman_sama_tidak(jembatan, tmp_path):
+    a = buat_paket(tmp_path, rapat_json(durasi_detik=2.0), nama="a.simak")
+    b = buat_paket(tmp_path, rapat_json(durasi_detik=900.0), nama="b.simak")
+    assert jembatan.impor_paket(a)["ok"]
+    assert jembatan.impor_paket(b)["ok"], "rekaman berbeda tidak boleh dianggap duplikat"
+    assert jembatan.impor_paket(a)["ok"] is False
+    assert len(jembatan.daftar_rapat()) == 2
+
+
+def test_impor_yang_gagal_di_tengah_jalan_membuang_rapat_setengah_jadi(jembatan, tmp_path, monkeypatch):
+    def rusak(self, *a, **kw):
+        raise OSError("disk penuh")
+
+    monkeypatch.setattr(Penyimpanan, "tambah_momen", rusak)
+    paket = buat_paket(tmp_path)
+    h = jembatan.impor_paket(paket)
+    assert h["ok"] is False and "dibuang" in h["pesan"] and "paketnya tidak diubah" in h["pesan"]
+    assert jembatan.daftar_rapat() == []
+    assert not any(jembatan.folder_uji.iterdir())
+    assert paket.is_file()
+    monkeypatch.undo()
+    assert jembatan.impor_paket(paket)["ok"], "setelah masalahnya hilang, paket yang sama bisa diimpor lagi"

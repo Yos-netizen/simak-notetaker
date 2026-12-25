@@ -1061,10 +1061,15 @@ class Jembatan:
         jenis = "online" if paket.jenis == "online" else "tatap_muka"
         nama_jalur = NAMA_SISTEM if jenis == "online" else NAMA_MIKROFON
         sementara = Path(tempfile.mkdtemp(prefix="simak-paket-"))
+        rapat = None
         simpan = self._buka()
         try:
-            if any(r.judul == paket.judul and r.mulai == paket.mulai for r in simpan.daftar_rapat()):
-                return {"ok": False, "pesan": "Paket ini sudah pernah diimpor (judul dan waktunya sama dengan rapat yang ada)."}
+            for r in simpan.daftar_rapat():
+                # Rekaman yang sama diimpor dua kali: judul, menit mulai, dan durasinya sama. Dua rekaman berbeda yang
+                # kebetulan sejudul pada menit yang sama tetap boleh masuk.
+                sama_durasi = paket.durasi_detik is None or r.durasi_detik is None or abs(r.durasi_detik - paket.durasi_detik) <= 2.0
+                if r.judul == paket.judul and r.mulai == paket.mulai and sama_durasi:
+                    return {"ok": False, "pesan": "Paket ini sudah pernah diimpor (judul, waktu, dan durasinya sama dengan rapat yang ada)."}
             try:
                 audio = paket_hp.salin_audio(path, paket, sementara)
             except paket_hp.PaketTidakValid as e:
@@ -1079,15 +1084,18 @@ class Jembatan:
                 return {"ok": False, "pesan": "Paket ini sudah terlalu sering diimpor."}
             try:
                 durasi = impor.ubah_ke_wav(audio, rapat.folder / nama_jalur)
+                simpan.selesaikan_rekaman(rapat.id, durasi)
+                simpan.atur_jenis(rapat.id, jenis)
+                simpan.atur_rahasia(rapat.id, paket.rahasia)
+                for m in paket.momen:
+                    simpan.tambah_momen(rapat.id, min(m.detik, durasi), m.jenis, m.teks)
             except Exception as e:
-                (rapat.folder / nama_jalur).unlink(missing_ok=True)
-                simpan.hapus_rapat_kosong(rapat.id)
-                return {"ok": False, "pesan": str(e)}
-            simpan.selesaikan_rekaman(rapat.id, durasi)
-            simpan.atur_jenis(rapat.id, jenis)
-            simpan.atur_rahasia(rapat.id, paket.rahasia)
-            for m in paket.momen:
-                simpan.tambah_momen(rapat.id, min(m.detik, durasi), m.jenis, m.teks)
+                # Impor gagal di tengah jalan: buang rapat setengah jadi yang baru dibuat impor ini saja. Paketnya sendiri
+                # tidak disentuh, jadi bisa dicoba lagi.
+                simpan.hapus_rapat(rapat.id)
+                shutil.rmtree(rapat.folder, ignore_errors=True)
+                alasan = str(e) if isinstance(e, impor.FileTidakDidukung) else "Terjadi galat saat menyimpan rapat dari paket."
+                return {"ok": False, "pesan": alasan + " Rapat setengah jadi dibuang; paketnya tidak diubah."}
         finally:
             simpan.tutup()
             paket_hp.hapus_sementara(sementara)

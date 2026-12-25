@@ -559,7 +559,7 @@
     impor_rekaman: function () {
       var id = Math.max.apply(null, RAPAT.map(function (r) { return r.id; }).concat([0])) + 1;
       RAPAT.unshift({ id: id, judul: 'Rapat mitra 21 10', tanggal: '21 Okt 2026', jam_mulai: '10.00', durasi: '42:10', status: 'Belum ditranskrip', siap: false });
-      return janji({ ok: true, rapat_id: id, durasi: '42:10', diproses: false });
+      return janji({ ok: true, rapat_id: id, durasi: '42:10', diproses: false, momen: 2 });
     },
     ekspor: function (id, kode, bentuk) {
       var r = RAPAT.filter(function (x) { return x.id === id; })[0];

@@ -165,6 +165,42 @@ class GudangTest {
     }
 
     @Test
+    fun `pemotongan tidak memecah emoji dan karakter kontrol dibuang`() {
+        val teks = "a".repeat(499) + "\uD83D\uDE00" + "zzz"
+        val hasil = Gudang.rapatkan(teks, 500)
+        assertEquals(499, hasil.length)
+        assertFalse(Character.isHighSurrogate(hasil.last()))
+        assertEquals("a b c", Gudang.rapatkan("a\u0000b\u0007\n c", 50))
+        val g = gudang()
+        val r = g.buat("Uji")
+        g.tambahMomen(r.uid, Momen(1.0, Momen.CATATAN, "b".repeat(499) + "\uD83D\uDE00"))
+        val simpan = g.ambil(r.uid)!!.momen[0].teks
+        assertFalse(Character.isHighSurrogate(simpan.last()))
+    }
+
+    @Test
+    fun `banyak utas menambah catatan bersamaan tanpa ada yang hilang`() {
+        val g = gudang()
+        val r = g.buat("Serentak")
+        val utas = (1..8).map { n -> Thread { repeat(25) { i -> g.tambahMomen(r.uid, Momen(n * 100.0 + i, Momen.CATATAN, "u$n-$i")) } } }
+        utas.forEach { it.start() }
+        utas.forEach { it.join() }
+        assertEquals(200, g.ambil(r.uid)!!.momen.size)
+    }
+
+    @Test
+    fun `berkas sementara yang tertinggal dan rapat json terpotong tidak merusak daftar`() {
+        val g = gudang()
+        val baik = g.buat("Baik")
+        File(g.folder(baik.uid), "rapat.json.tmp").writeText("{setengah")
+        val rusak = g.buat("Rusak")
+        File(g.folder(rusak.uid), "rapat.json").writeText(File(g.folder(rusak.uid), "rapat.json").readText().take(40))
+        assertEquals(listOf(baik.uid), g.daftar().map { it.uid })
+        assertNull(g.tambahMomen(rusak.uid, Momen(1.0, Momen.TANDA)))
+        assertEquals(baik, g.ambil(baik.uid))
+    }
+
+    @Test
     fun `judul dari nama berkas seperti impor di Windows`() {
         assertEquals("rapat mitra 21 10", Gudang.judulDariNama("rapat_mitra-21-10.m4a"))
         assertEquals("Rekaman impor", Gudang.judulDariNama(".m4a"))

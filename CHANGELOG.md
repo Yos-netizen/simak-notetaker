@@ -14,8 +14,10 @@ Setiap versi ditulis dengan bahasa sehari-hari dulu, lalu rincian teknis di bagi
 
 ### Teknis
 
-- Modul baru `notula/paket_hp.py` (`baca_paket`, `salin_audio`) dan `Jembatan.impor_paket`. `impor_file` meneruskan berkas `.simak` ke sana. Paket dibaca tanpa diekstrak: nama berkas suara harus aman dan berakhiran yang didukung, ukuran suara paling banyak 2 GB, `rapat.json` paling banyak 512 KB, momen paling banyak 2000, catatan 500 huruf.
+- Modul baru `notula/paket_hp.py` (`baca_paket`, `salin_audio`) dan `Jembatan.impor_paket`. `impor_file` meneruskan berkas `.simak` ke sana. Paket dibaca tanpa diekstrak: nama berkas suara harus aman dan berakhiran yang didukung, ukuran suara paling banyak 2 GB, `rapat.json` paling banyak 4 MB, momen paling banyak 2000, catatan 500 huruf.
 - Jenis `online` disimpan sebagai jalur `sistem.wav`; selain itu (termasuk kosong dan `campuran`, karena HP hanya punya satu jalur) sebagai `mikrofon.wav` dengan jenis `tatap_muka`. Catatan diketik menjadi momen `catatan` (sudah dikirim ke AI sebagai petunjuk bagian penting).
+- Hasil uji coba merusak (`verify`): emoji terpotong (surrogat tunggal) di judul atau catatan dulu membuat impor gagal dengan galat dan meninggalkan rapat setengah jadi; JSON bersarang sangat dalam dulu menimbulkan `RecursionError`; tanggal ekstrem dulu menimbulkan `OverflowError`; dua rekaman berbeda dengan judul dan menit sama ditolak sebagai duplikat; batas `rapat.json` lebih kecil daripada paket sah terbesar. Semuanya diperbaiki dan diuji. Impor yang gagal di tengah jalan membuang rapat setengah jadi yang dibuatnya sendiri, dan paketnya tidak diubah.
+- Android: pemotongan teks tidak lagi memecah emoji dan karakter kontrol dibuang (`Gudang.rapatkan`); pengujian serentak dan berkas sementara tertinggal ditambahkan (22 tes JVM).
 - Format paket: `kontrak/paket-simak.md` dan contoh `kontrak/contoh/rapat.json`, diuji di `tests/test_paket_hp.py` dan `PaketSimakTest.kt`.
 - Warna Android dibuat dari `gaya.css` oleh `pemasang/buat_token_android.py` (`TokenSimak.kt`); `tests/test_token_android.py` memastikan keduanya sama, urutan aksen sama dengan Windows, dan kontras tombol dan teks aksen tetap di atas 4,5 banding 1.
 - Alur baru `.github/workflows/bangun-android.yml`: tes Python, tes JVM (`testDebugUnitTest`), APK debug, dan pemeriksaan bahwa APK tidak meminta izin internet.

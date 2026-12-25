@@ -25,12 +25,13 @@ from notula.penyimpanan import JENIS_MOMEN, JENIS_RAPAT
 FORMAT = "simak-paket"
 VERSI_PAKET = 1  # paket dengan versi lebih tinggi ditolak: dibuat oleh Simak yang lebih baru
 NAMA_RAPAT = "rapat.json"
-BATAS_RAPAT_JSON = 512 * 1024
+BATAS_RAPAT_JSON = 4 * 1024 * 1024  # 2000 momen x 500 huruf sekitar 1,1 MB; sisanya ruang untuk kolom tambahan
 BATAS_AUDIO = 2 * 1024 ** 3  # 2 GB, jauh di atas rapat sepuluh jam berformat Opus
 BATAS_MOMEN = 2000
 BATAS_TEKS_MOMEN = 500
 BATAS_JUDUL = 120
 BATAS_DETIK = 48 * 3600
+TAHUN_MASUK_AKAL = (1990, 2100)  # HP dengan jam salah masih diterima; tanggal di luar ini hampir pasti rusak
 NAMA_AUDIO_AMAN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
 
 
@@ -58,13 +59,23 @@ class Paket:
     momen: list[MomenPaket] = field(default_factory=list)
 
 
+def _bersih(teks, batas):
+    """Teks dari paket menjadi satu baris yang aman disimpan: karakter kontrol dibuang, pasangan surrogat yang
+    rusak (misalnya emoji yang terpotong di HP) diganti tanda tanya, spasi dirapikan, lalu dipotong."""
+    teks = str(teks).encode("utf-8", "replace").decode("utf-8")
+    teks = re.sub(r"[\x00-\x1f\x7f]", " ", teks)
+    return " ".join(teks.split())[:batas]
+
+
 def _waktu_lokal(teks):
     try:
         waktu = datetime.fromisoformat(str(teks).strip())
-    except ValueError as e:
+        if waktu.tzinfo is not None:
+            waktu = waktu.astimezone().replace(tzinfo=None)
+    except (ValueError, OverflowError, OSError) as e:
         raise PaketTidakValid("Waktu mulai rapat di paket tidak bisa dibaca.") from e
-    if waktu.tzinfo is not None:
-        waktu = waktu.astimezone().replace(tzinfo=None)
+    if not TAHUN_MASUK_AKAL[0] <= waktu.year <= TAHUN_MASUK_AKAL[1]:
+        raise PaketTidakValid("Waktu mulai rapat di paket tidak masuk akal.")
     return waktu.replace(microsecond=0)
 
 
@@ -86,7 +97,7 @@ def _momen(daftar):
         jenis = m.get("jenis")
         if jenis not in JENIS_MOMEN:
             raise PaketTidakValid("Ada momen dengan jenis yang tidak dikenal.")
-        teks = " ".join(str(m.get("teks") or "").split())[:BATAS_TEKS_MOMEN] if jenis == "catatan" else ""
+        teks = _bersih(m.get("teks") or "", BATAS_TEKS_MOMEN) if jenis == "catatan" else ""
         if jenis == "catatan" and not teks:
             continue  # catatan kosong dilewati, bukan kesalahan
         hasil.append(MomenPaket(_angka(m.get("detik"), "waktu momen"), jenis, teks))
@@ -107,8 +118,8 @@ def baca_paket(path):
             if info.file_size > BATAS_RAPAT_JSON:
                 raise PaketTidakValid("Isi paket terlalu besar untuk dibaca.")
             try:
-                data = json.loads(z.read(info).decode("utf-8"))
-            except (ValueError, UnicodeDecodeError) as e:
+                data = json.loads(z.read(info).decode("utf-8-sig"))
+            except (ValueError, UnicodeDecodeError, RecursionError) as e:
                 raise PaketTidakValid("rapat.json di paket rusak.") from e
             if not isinstance(data, dict) or data.get("format") != FORMAT:
                 raise PaketTidakValid("Ini bukan paket Simak.")
@@ -133,7 +144,7 @@ def baca_paket(path):
     except zipfile.BadZipFile as e:
         raise PaketTidakValid("Berkas ini bukan paket Simak yang utuh.") from e
 
-    judul = " ".join(str(data.get("judul") or "").split())[:BATAS_JUDUL] or "Rekaman dari HP"
+    judul = _bersih(data.get("judul") or "", BATAS_JUDUL) or "Rekaman dari HP"
     jenis = data.get("jenis") or ""
     if jenis not in JENIS_RAPAT:
         raise PaketTidakValid("Jenis rapat di paket tidak dikenal.")
@@ -144,7 +155,7 @@ def baca_paket(path):
         uid=uid, judul=judul, mulai=_waktu_lokal(data.get("mulai")),
         durasi_detik=_angka(data.get("durasi_detik"), "durasi", boleh_kosong=True),
         jenis=jenis, rahasia=data.get("rahasia") is True, audio_nama=nama,
-        perangkat=" ".join(str(data.get("perangkat") or "").split())[:60], momen=_momen(data.get("momen", [])),
+        perangkat=_bersih(data.get("perangkat") or "", 60), momen=_momen(data.get("momen", [])),
     )
 
 
