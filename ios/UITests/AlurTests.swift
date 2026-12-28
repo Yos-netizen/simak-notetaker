@@ -21,8 +21,12 @@ final class AlurTests: XCTestCase {
         for _ in 0..<5 where !(el.exists && el.isHittable) { app.swipeUp() }
     }
 
+    private func izinkanMikrofon() {
+        let izin = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons.matching(NSPredicate(format: "label IN {'Allow', 'OK', 'Izinkan'}")).firstMatch
+        if izin.waitForExistence(timeout: 5) { izin.tap() }
+    }
+
     func testRekamCatatBagikanHapus() throws {
-        XCUIDevice.shared.appearance = .light
         app.launch()
         tunggu(app.staticTexts["Belum ada rapat"])
         potret("1-kosong")
@@ -40,8 +44,7 @@ final class AlurTests: XCTestCase {
         app.textFields.firstMatch.typeText("Rapat panitia contoh")
         potret("2-sebelum-rekam")
         app.buttons["Sudah, mulai rekam"].tap()
-        let izin = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons.matching(NSPredicate(format: "label IN {'Allow', 'OK', 'Izinkan'}")).firstMatch
-        if izin.waitForExistence(timeout: 10) { izin.tap() }
+        izinkanMikrofon()
 
         let stop = app.buttons["Stop dan simpan"]
         guard stop.waitForExistence(timeout: 15) else {
@@ -101,15 +104,14 @@ final class AlurTests: XCTestCase {
         tunggu(app.staticTexts["Belum ada rapat"])
     }
 
-    /// Dijalankan sesudah tes utama (urut abjad), jadi izin mikrofon sudah diberikan.
+    /// CI menjalankan tes ini terpisah, sesudah simulator diubah ke mode gelap lewat simctl.
     func testTampilanGelap() throws {
-        XCUIDevice.shared.appearance = .dark
-        defer { XCUIDevice.shared.appearance = .light }
         app.launch()
         app.buttons["Rekam rapat"].tap()
         tunggu(app.buttons["Sudah, mulai rekam"])
         potret("8-gelap-sebelum-rekam")
         app.buttons["Sudah, mulai rekam"].tap()
+        izinkanMikrofon()
         guard app.buttons["Stop dan simpan"].waitForExistence(timeout: 15) else { throw XCTSkip("simulator tanpa mikrofon") }
         app.buttons["Tandai momen penting"].tap()
         tunggu(app.staticTexts["Ditandai penting"])
