@@ -1,6 +1,5 @@
 import AVFoundation
 import SimakInti
-import SwiftUI
 import XCTest
 @testable import Simak
 
@@ -60,33 +59,5 @@ final class SimakTests: XCTestCase {
     func testFolderRapatTidakIkutCadangan() throws {
         _ = Model(akar: akar)
         XCTAssertEqual(try akar.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup, true)
-    }
-
-    /// Tangkapan layar terang dan gelap, dilampirkan ke hasil tes supaya bisa diperiksa tanpa iPhone.
-    func testGambarLayar() throws {
-        let g = try Gudang(akar: akar), r = try g.buat(judul: "Rapat panitia contoh")
-        try g.tambahMomen(r.uid, detik: 47, catatan: "Anggaran naik 10 persen")
-        try g.tambahMomen(r.uid, detik: 80)
-        try tulisNada(g.folder(r.uid).appendingPathComponent(Perekam.namaAudio))
-        let m = Model(akar: akar)
-        m.pesan = nil
-        let layar: [(String, AnyView)] = [
-            ("daftar", AnyView(DaftarView())), ("rekam", AnyView(RekamView(rapat: m.rapat(r.uid)!))),
-            ("detail", AnyView(NavigationStack { DetailView(uid: r.uid) })),
-        ]
-        for gaya in [UIUserInterfaceStyle.light, .dark] {
-            for (nama, isi) in layar {
-                let w = UIWindow(frame: UIScreen.main.bounds)
-                w.overrideUserInterfaceStyle = gaya
-                w.rootViewController = UIHostingController(rootView: isi.environmentObject(m).environmentObject(m.perekam).tint(Warna.nila))
-                w.makeKeyAndVisible()
-                RunLoop.main.run(until: Date().addingTimeInterval(1))
-                let gambar = UIGraphicsImageRenderer(bounds: w.bounds).image { _ in w.drawHierarchy(in: w.bounds, afterScreenUpdates: true) }
-                let lampiran = XCTAttachment(image: gambar)
-                lampiran.name = "\(nama)-\(gaya == .dark ? "gelap" : "terang")"
-                lampiran.lifetime = .keepAlways
-                add(lampiran)
-            }
-        }
     }
 }

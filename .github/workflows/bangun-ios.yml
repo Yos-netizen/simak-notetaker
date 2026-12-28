@@ -50,7 +50,7 @@ jobs:
         run: |
           UDID=$(xcrun simctl list devices available -j | python -c "import json,sys; print(next(d['udid'] for r, ds in sorted(json.load(sys.stdin)['devices'].items(), reverse=True) if 'iOS' in r for d in ds if d['name'].startswith('iPhone')))")
           set -o pipefail
-          xcodebuild test -project ios/Simak.xcodeproj -scheme Simak -destination "id=$UDID" -resultBundlePath "$RUNNER_TEMP/hasil.xcresult" CODE_SIGNING_ALLOWED=NO | grep -E "error:|warning: .*ios/App|Test Case|\*\* " 
+          xcodebuild test -project ios/Simak.xcodeproj -scheme Simak -destination "id=$UDID" -resultBundlePath "$RUNNER_TEMP/hasil.xcresult" CODE_SIGNING_ALLOWED=NO | grep -E "error:|warning: .*ios/App|Test Case|CATATAN|\*\* " 
 
       - name: Ambil tangkapan layar
         if: always()

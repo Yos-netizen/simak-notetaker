@@ -41,9 +41,18 @@ targets:
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
+  SimakUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: Simak
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
 schemes:
   Simak:
     build:
-      targets: {Simak: all, SimakTests: [test]}
+      targets: {Simak: all, SimakTests: [test], SimakUITests: [test]}
     test:
-      targets: [SimakTests]
+      targets: [SimakTests, SimakUITests]
