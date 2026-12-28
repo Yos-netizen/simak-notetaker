@@ -45,7 +45,9 @@ struct RekamView: View {
                 LazyVStack(alignment: .leading, spacing: 12) {
                     ForEach(Array((model.rapat(rapat.uid)?.momen ?? []).enumerated().reversed()), id: \.offset) { BarisMomen(momen: $0.element) }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .scrollDismissesKeyboard(.immediately)
         }
         .padding(16)
         .background(Warna.kertas.ignoresSafeArea())

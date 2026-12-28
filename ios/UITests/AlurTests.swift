@@ -61,10 +61,7 @@ final class AlurTests: XCTestCase {
         tunggu(app.buttons["Lanjutkan"])
         app.buttons["Lanjutkan"].tap()
         tunggu(app.buttons["Jeda"])
-        potret("3-rekam-terang")
-        XCUIDevice.shared.appearance = .dark
-        sleep(1)
-        potret("3-rekam-gelap")
+        potret("3-rekam")
         XCUIDevice.shared.press(.home)
         sleep(3)
         app.activate()
@@ -72,14 +69,12 @@ final class AlurTests: XCTestCase {
         stop.tap()
 
         tunggu(app.buttons["Putar rekaman"])
-        potret("4-detail-gelap")
-        XCUIDevice.shared.appearance = .light
         app.buttons["Putar rekaman"].tap()
         tunggu(app.buttons["Berhenti memutar"])
         app.buttons["Berhenti memutar"].tap()
         let rahasia = app.switches["Rahasia"].firstMatch
         gulirKe(rahasia)
-        potret("4-detail-terang")
+        potret("4-detail")
         let tuas = rahasia.switches.firstMatch
         (tuas.exists ? tuas : rahasia).tap()
         XCTAssertEqual(rahasia.value as? String, "1")
@@ -93,8 +88,9 @@ final class AlurTests: XCTestCase {
         let lembar = app.otherElements["ActivityListView"]
         tunggu(lembar, 20)
         potret("6-bagikan")
-        let tutup = app.buttons.matching(NSPredicate(format: "label IN {'Close', 'Tutup'}")).firstMatch
-        if tutup.exists && tutup.isHittable { tutup.tap() } else { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)).tap() }
+        let tutup = app.buttons["header.closeButton"]
+        if tutup.exists && tutup.isHittable { tutup.tap() } else { app.coordinate(withNormalizedOffset: CGVector(dx: 0.905, dy: 0.126)).tap() }
+        XCTAssertTrue(lembar.waitForNonExistence(timeout: 10), "lembar bagikan tidak tertutup")
 
         let hapus = app.buttons["Hapus rapat"]
         gulirKe(hapus)
@@ -103,5 +99,33 @@ final class AlurTests: XCTestCase {
         potret("7-hapus")
         app.buttons["Hapus rekaman dan catatan"].tap()
         tunggu(app.staticTexts["Belum ada rapat"])
+    }
+
+    /// Dijalankan sesudah tes utama (urut abjad), jadi izin mikrofon sudah diberikan.
+    func testTampilanGelap() throws {
+        XCUIDevice.shared.appearance = .dark
+        defer { XCUIDevice.shared.appearance = .light }
+        app.launch()
+        app.buttons["Rekam rapat"].tap()
+        tunggu(app.buttons["Sudah, mulai rekam"])
+        potret("8-gelap-sebelum-rekam")
+        app.buttons["Sudah, mulai rekam"].tap()
+        guard app.buttons["Stop dan simpan"].waitForExistence(timeout: 15) else { throw XCTSkip("simulator tanpa mikrofon") }
+        app.buttons["Tandai momen penting"].tap()
+        tunggu(app.staticTexts["Ditandai penting"])
+        potret("9-gelap-rekam")
+
+        // Aplikasi dimatikan paksa di tengah rekaman; saat dibuka lagi rekamannya harus kembali
+        sleep(3)
+        app.terminate()
+        app.launch()
+        tunggu(app.alerts.staticTexts["1 rekaman yang terputus sudah dipulihkan."])
+        app.buttons["Tutup"].tap()
+        app.staticTexts["Tanpa rekaman"].exists ? XCTFail("suara hilang") : ()
+        app.cells.firstMatch.tap()
+        tunggu(app.buttons["Putar rekaman"])
+        potret("9-gelap-detail-pulih")
+        app.buttons["Putar rekaman"].tap()
+        tunggu(app.buttons["Berhenti memutar"])
     }
 }

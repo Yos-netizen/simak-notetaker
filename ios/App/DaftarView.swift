@@ -102,6 +102,8 @@ private struct SebelumRekamView: View {
                     Text("Sudahkah peserta diberi tahu bahwa rapat direkam?").textCase(nil)
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(Warna.kertas)
             .navigationTitle("Sebelum merekam")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Batal") { tutup() } } }
