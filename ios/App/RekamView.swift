@@ -21,7 +21,7 @@ struct RekamView: View {
             Text(rapat.judul).font(.title2.weight(.semibold)).lineLimit(2)
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 Text(Teks.jam(perekam.detik)).font(.system(size: 56, weight: .medium, design: .monospaced)).minimumScaleFactor(0.6).lineLimit(1)
-                Text(status).foregroundStyle(perekam.keadaan == .merekam ? Warna.rekam : Warna.redup)
+                Text(status).foregroundStyle(perekam.keadaan == .merekam ? Warna.merahTua : Warna.redup)
             }
             .accessibilityElement(children: .combine)
             HStack(spacing: 12) {

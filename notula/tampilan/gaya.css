@@ -81,7 +81,7 @@ button { cursor: pointer; transition: background-color .18s ease, border-color .
 button:hover { filter: brightness(.96); }
 button:active { transform: scale(.98); }
 button:disabled { cursor: not-allowed; opacity: .55; }
-button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--aksen-teks); outline-offset: 2px; }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid var(--aksen-teks); outline-offset: 2px; }
 input { transition: border-color .18s ease, box-shadow .18s ease; }
 input:focus { border-color: var(--nila) !important; outline: none; }
 h1, h2, h3, p { margin: 0; }

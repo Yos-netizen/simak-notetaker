@@ -426,9 +426,11 @@
     teks_paket: function () { return janji('PERINTAH TEMPLATE\n\nTRANSKRIP\n...'); },
     buka_folder: function () { return janji(false); },
     cari: function (kata) {
-      kata = String(kata || '').trim().toLowerCase();
-      var cocok = SEGMEN.filter(function (s) { return s[2].toLowerCase().indexOf(kata) >= 0; });
-      if (kata.length < 2 || !cocok.length || !sudahDiproses[1]) return janji([]);
+      var istilah = String(kata || '').toLowerCase().split(/\s+/).filter(Boolean);
+      var semua = SEGMEN.map(function (s) { return s[2].toLowerCase(); }).join('\n') + '\ntindak lanjut';
+      if (!sudahDiproses[1] || String(kata || '').trim().length < 2 || !istilah.every(function (k) { return semua.indexOf(k) >= 0; })) return janji([]);
+      var cocok = SEGMEN.filter(function (s) { return istilah.some(function (k) { return s[2].toLowerCase().indexOf(k) >= 0; }); });
+      if (!cocok.length) return janji([{ rapat_id: 1, jumlah: 0, waktu: '', cuplikan: 'Tindak lanjut' }]);
       return janji([{ rapat_id: 1, jumlah: cocok.length, waktu: jam(cocok[0][0]), cuplikan: cocok[0][2] }]);
     },
     status_awan: function () { return janji(statusAwan()); },
