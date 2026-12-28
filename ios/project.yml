@@ -1,0 +1,49 @@
+# Proyek Xcode dibuat dari berkas ini: brew install xcodegen, lalu xcodegen generate di folder ios.
+name: Simak
+options:
+  bundleIdPrefix: id.simak
+  deploymentTarget:
+    iOS: "16.0"
+packages:
+  SimakInti:
+    path: SimakInti
+targets:
+  Simak:
+    type: application
+    platform: iOS
+    sources: [App]
+    dependencies:
+      - package: SimakInti
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Simak
+        CFBundleShortVersionString: "0.1.0"
+        CFBundleDevelopmentRegion: id
+        UILaunchScreen: {}
+        UIBackgroundModes: [audio]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        NSMicrophoneUsageDescription: Simak merekam suara rapat dengan mikrofon. Rekaman tersimpan di perangkat ini sampai Anda membagikannya.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: id.simak.app
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_VERSION: "5.0"
+  SimakTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [AppTests]
+    dependencies:
+      - target: Simak
+      - package: SimakInti
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Simak:
+    build:
+      targets: {Simak: all, SimakTests: [test]}
+    test:
+      targets: [SimakTests]

@@ -28,17 +28,18 @@ from notula.transkrip_awan import BAHASA_DEEPGRAM, SUARA
 from notula.layanan import (LAYANAN, LAYANAN_SUARA, POLA_MODEL_AWAN, alamat_layanan, alamat_lainnya_valid, info_suara,
                             model_layanan, model_usang, nama_layanan)
 from notula.glosarium import tambah_istilah
+from notula.jembatan_integrasi import IntegrasiMixin
 from notula.notulen import susun_paket
 from notula.perekam import NAMA_MIKROFON, NAMA_SISTEM, berkas_audio, file_audio, perbaiki_opus, perbaiki_wav
 from notula.pemakaian import bungkus
 from notula.periksa import periksa
 from notula.ringkasan import koreksi_ringkasan
-from notula.penyimpanan import STATUS_DIREKAM, STATUS_DITRANSKRIP, STATUS_MEREKAM, Penyimpanan, ke_recycle_bin
+from notula.penyimpanan import STATUS_DIREKAM, STATUS_DITRANSKRIP, STATUS_MEREKAM, Penyimpanan, ke_recycle_bin, pecah_kata_cari
 from notula.template import ALIAS, ambil_template, daftar_template
 from notula.transkripsi import jam, jumlah_thread, teks_berlabel
 
 NAMA_APLIKASI = "Simak"
-VERSI = "0.16.0"
+VERSI = "0.17.0"
 BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
 # Token pembicara-1 sampai pembicara-8 di Design System Simak (terbaca di atas kartu dan stabilo);
 # diulang bila pembicara lebih dari delapan
@@ -214,7 +215,7 @@ def keterangan_proses(baris):
     }
 
 
-class Jembatan:
+class Jembatan(IntegrasiMixin):
     def __init__(self, path_db=lokasi.DATABASE, folder_rekaman=lokasi.REKAMAN, antrean=None,
                  perekam=None, daftar_mikrofon=None, buat_ai=None, pencoba_mikrofon=None,
                  buang_berkas=None, beri_tahu=None):
@@ -230,6 +231,7 @@ class Jembatan:
         self._koreksi = {"aktif": False, "rapat_id": None, "kode": "", "usulan": None, "perubahan": [], "masalah_baru": [],
                          "galat": "", "teks": ""}
         self._batal_koreksi = threading.Event()
+        self._siapkan_integrasi()
         self._uji_mesin = {"aktif": False, "tahap": "", "hasil": None, "durasi": 0.0, "galat": ""}
         self._pencoba = pencoba_mikrofon
         self._buang = buang_berkas or ke_recycle_bin  # tes memakai pengganti supaya Recycle Bin tidak terisi
@@ -1306,7 +1308,7 @@ class Jembatan:
     # Cari, pengaturan, kamus istilah
 
     def cari(self, kata):
-        """Cari di semua transkrip; hasilnya per rapat dengan cuplikan kalimat pertama yang cocok."""
+        """Cari semua kata di judul, transkrip, dan ringkasan; per rapat dengan cuplikan kalimat yang paling cocok."""
         kata = " ".join((kata or "").split())
         if len(kata) < 2:
             return []
@@ -1315,7 +1317,9 @@ class Jembatan:
             hasil = simpan.cari(kata)
         finally:
             simpan.tutup()
-        return [{"rapat_id": rid, "jumlah": jumlah, "waktu": jam(mulai), "cuplikan": cuplikan(teks, kata)}
+        istilah = pecah_kata_cari(kata)
+        return [{"rapat_id": rid, "jumlah": jumlah, "waktu": "" if mulai is None else jam(mulai),
+                 "cuplikan": cuplikan(teks, next((k for k in istilah if k in teks.lower()), kata))}
                 for rid, (jumlah, mulai, teks) in hasil.items()]
 
     def sisa_disk(self):

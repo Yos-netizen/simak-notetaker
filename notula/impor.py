@@ -50,8 +50,13 @@ def ubah_ke_wav(sumber, tujuan):
                 wav.writeframes(f.to_ndarray().tobytes())
                 jumlah += f.samples
 
-        for frame in wadah.decode(audio=0):
-            tulis(pengubah.resample(frame))
+        for paket in wadah.demux(audio=0):
+            try:
+                frames = paket.decode()
+            except av.InvalidDataError:  # ekor rekaman yang terputus; bagian lain tetap dipakai
+                continue
+            for frame in frames:
+                tulis(pengubah.resample(frame))
         tulis(pengubah.resample(None))  # sisa sampel di dalam pengubah
     if jumlah == 0:
         raise FileTidakDidukung("File ini tidak berisi suara.")

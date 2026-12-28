@@ -1,0 +1,77 @@
+# Membangun Simak iOS dan menjalankan tesnya di simulator, di komputer Mac milik GitHub.
+# Hasil di Artifacts: Simak-iOS-tanpa-tanda-tangan (.ipa, harus ditandatangani dulu sebelum bisa dipasang) dan tangkapan layar.
+name: Bangun Simak iOS
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - "ios/**"
+      - "kontrak/**"
+      - "notula/paket_hp.py"
+      - "notula/impor.py"
+      - "notula/tampilan/gaya.css"
+      - "pemasang/buat_token_android.py"
+      - "tests/periksa_paket_ios.py"
+      - ".github/workflows/bangun-ios.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bangun:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Tes inti, lalu baca paketnya dengan kode Simak Windows
+        run: |
+          python pemasang/buat_token_android.py --periksa
+          python -m pip install --quiet av numpy
+          python tests/periksa_paket_ios.py siapkan "$RUNNER_TEMP/suara.aac"
+          SIMAK_SUARA="$RUNNER_TEMP/suara.aac" SIMAK_KELUAR="$RUNNER_TEMP/hasil.simak" swift test --package-path ios/SimakInti
+          python tests/periksa_paket_ios.py baca "$RUNNER_TEMP/hasil.simak"
+
+      - name: Buat proyek Xcode
+        run: |
+          brew install --quiet xcodegen
+          cd ios && xcodegen generate
+
+      - name: Tes aplikasi di simulator iPhone
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python -c "import json,sys; print(next(d['udid'] for r, ds in sorted(json.load(sys.stdin)['devices'].items(), reverse=True) if 'iOS' in r for d in ds if d['name'].startswith('iPhone')))")
+          set -o pipefail
+          xcodebuild test -project ios/Simak.xcodeproj -scheme Simak -destination "id=$UDID" -resultBundlePath "$RUNNER_TEMP/hasil.xcresult" CODE_SIGNING_ALLOWED=NO | grep -E "error:|warning: .*ios/App|Test Case|\*\* " 
+
+      - name: Ambil tangkapan layar
+        if: always()
+        run: xcrun xcresulttool export attachments --path "$RUNNER_TEMP/hasil.xcresult" --output-path "$RUNNER_TEMP/layar" || true
+
+      - name: Bangun untuk iPhone, tanpa tanda tangan
+        run: |
+          set -o pipefail
+          xcodebuild build -project ios/Simak.xcodeproj -scheme Simak -configuration Release -destination "generic/platform=iOS" -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO | grep -E "error:|\*\* "
+          mkdir "$RUNNER_TEMP/Payload" && cp -R "$RUNNER_TEMP/dd/Build/Products/Release-iphoneos/Simak.app" "$RUNNER_TEMP/Payload/"
+          cd "$RUNNER_TEMP" && zip -qry Simak.ipa Payload
+          plutil -extract NSMicrophoneUsageDescription raw Payload/Simak.app/Info.plist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Simak-iOS-tanpa-tanda-tangan
+          path: ${{ runner.temp }}/Simak.ipa
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Layar-iOS
+          path: ${{ runner.temp }}/layar
+          retention-days: 14

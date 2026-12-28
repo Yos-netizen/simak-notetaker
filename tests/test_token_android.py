@@ -49,3 +49,7 @@ def test_sudut_dan_urutan_aksen_sama_dengan_windows():
     daftar = re.search(r"DAFTAR_AKSEN\s*=\s*\[(.*?)\]\s*;", js, flags=re.S)
     assert daftar, "DAFTAR_AKSEN tidak ditemukan di aplikasi.js"
     assert re.findall(r"\['([a-z]+)'", daftar.group(1)) == list(aksen)
+
+
+def test_token_swift_sama_dengan_gaya_css():
+    assert buat.SWIFT.read_text(encoding="utf-8") == buat.buat_swift(), "jalankan: python pemasang/buat_token_android.py"

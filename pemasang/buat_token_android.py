@@ -1,6 +1,6 @@
-"""Buat token warna Simak Android dari `notula/tampilan/gaya.css`, supaya Android dan Windows memakai warna yang sama.
+"""Buat token warna Simak Android dan iOS dari `notula/tampilan/gaya.css`, supaya warnanya sama dengan Simak Windows.
 
-    python pemasang/buat_token_android.py            # tulis android/.../ui/TokenSimak.kt
+    python pemasang/buat_token_android.py            # tulis TokenSimak.kt dan TokenSimak.swift
     python pemasang/buat_token_android.py --periksa  # hanya cek berkas sudah sesuai (dipakai tes)
 
 Yang dibaca: blok `:root` (terang), `[data-tema="gelap"]` (gelap), dan blok `[data-aksen=...]` per aksen.
@@ -14,6 +14,8 @@ from pathlib import Path
 AKAR = Path(__file__).resolve().parent.parent
 CSS = AKAR / "notula" / "tampilan" / "gaya.css"
 KOTLIN = AKAR / "android" / "app" / "src" / "main" / "java" / "id" / "simak" / "app" / "ui" / "TokenSimak.kt"
+
+SWIFT = AKAR / "ios" / "App" / "TokenSimak.swift"
 
 # (nama variabel CSS, nama kolom Kotlin)
 KOLOM = [
@@ -102,20 +104,32 @@ def buat(css_teks=None):
     return "\n".join(baris) + "\n"
 
 
+def buat_swift(css_teks=None):
+    """iOS memakai aksen bawaan (biru) dan mengikuti mode terang atau gelap sistem."""
+    terang, gelap, _, sudut = baca(css_teks if css_teks is not None else CSS.read_text(encoding="utf-8"))
+    baris = ["// Dibuat oleh pemasang/buat_token_android.py dari notula/tampilan/gaya.css. Jangan diedit tangan.",
+             "import SwiftUI", "", "enum Warna {"]
+    for css, nama in KOLOM:
+        _warna(terang[css]), _warna(gelap[css])  # menolak nilai yang bukan #RRGGBB
+        baris.append(f"    static let {nama} = Color(terang: 0x{terang[css][1:].upper()}, gelap: 0x{gelap[css][1:].upper()})")
+    baris += ["}", "", "enum Sudut {", f"    static let tombol: CGFloat = {sudut['tombol']}",
+              f"    static let kartu: CGFloat = {sudut['kartu']}", "}"]
+    return "\n".join(baris) + "\n"
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
-    hasil = buat()
-    if "--periksa" in argv:
-        ada = KOTLIN.read_text(encoding="utf-8") if KOTLIN.exists() else ""
-        if ada != hasil:
-            print("TokenSimak.kt tidak sesuai gaya.css. Jalankan: python pemasang/buat_token_android.py")
-            return 1
-        print("TokenSimak.kt sesuai gaya.css")
-        return 0
-    KOTLIN.parent.mkdir(parents=True, exist_ok=True)
-    KOTLIN.write_text(hasil, encoding="utf-8")
-    print(f"Ditulis: {KOTLIN}")
-    return 0
+    beda = False
+    for path, hasil in ((KOTLIN, buat()), (SWIFT, buat_swift())):
+        if "--periksa" in argv:
+            sama = path.exists() and path.read_text(encoding="utf-8") == hasil
+            beda = beda or not sama
+            print(f"{path.name} " + ("sesuai gaya.css" if sama else "tidak sesuai gaya.css. Jalankan: python pemasang/buat_token_android.py"))
+            continue
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(hasil, encoding="utf-8")
+        print(f"Ditulis: {path}")
+    return 1 if beda else 0
 
 
 if __name__ == "__main__":

@@ -2,6 +2,25 @@
 
 Setiap versi ditulis dengan bahasa sehari-hari dulu, lalu rincian teknis di bagian "Teknis".
 
+## 0.17.0 (28-12-2026)
+
+### Yang berubah, dengan bahasa awam
+
+- **Tab Tanya.** Ajukan pertanyaan tentang satu rapat atau semua rapat. Jawabannya hanya diambil dari isi rapat, dan setiap jawaban punya tombol waktu yang membuka kalimat aslinya. Jawaban tanpa sumber diberi peringatan. Rapat Rahasia dijawab AI di laptop saja, dan dilewati saat mencari di semua rapat dengan AI awan.
+- **Pencarian lebih pintar.** Mencari "anggaran konsumsi" kini menemukan rapat yang memuat kedua kata itu walau terpisah, termasuk di ringkasan. Pakai tanda kutip untuk frasa persis.
+- **Simpan ke Obsidian.** Dari tombol Ekspor, catatan rapat ditulis ke folder vault: properti, tugas bercentang, dan transkrip yang bisa dilipat. Catatan yang sudah ada tidak ditimpa tanpa persetujuan.
+- **Kirim ke Notion.** Membuat halaman baru di bawah halaman pilihan Anda, dengan tugas bercentang dan transkrip terlipat. Rapat Rahasia ditolak. Suara tidak pernah dikirim.
+- **Perbaikan privasi:** teks rapat yang dihapus dulu masih tertinggal di dalam berkas database. Mulai versi ini isinya ikut dihapus. Rapat yang dihapus sebelum versi ini, dan cadangan database lama, tidak ikut dibersihkan.
+- **Simak iOS (versi awal, belum dirilis)** di folder `ios/`: merekam, mengetik catatan, dan membagikan paket `.simak` ke Simak Windows.
+
+### Teknis
+
+- `Penyimpanan.cari` mencocokkan semua kata di judul, transkrip, dan ringkasan dalam satu lintasan `LIKE`. FTS5 dan embedding tidak dipakai: 350.000 kalimat tersaring dalam sekitar 0,2 detik di mesin uji, dan database tidak perlu migrasi.
+- `notula/tanya.py`: potongan sekitar 700 huruf, BM25, paling banyak 8 sumber, rujukan `[S1]` yang tidak ada dibuang. Tanpa potongan yang cocok, AI tidak dipanggil.
+- `notula/notion.py`: `Notion-Version` 2022-06-28, 100 blok per permintaan, 2000 huruf per teks, `Retry-After` untuk 429. Galat 5xx tidak diulang supaya isi tidak ganda. Token hanya di Credential Manager.
+- `notula/catatan_md.py` untuk Obsidian; `notula/jembatan_integrasi.py` berisi API tampilannya. `PRAGMA secure_delete = ON`.
+- Belum diuji dengan akun Notion, vault Obsidian, dan model AI sungguhan.
+
 ## 0.16.0 (13-12-2026)
 
 ### Yang berubah, dengan bahasa awam
