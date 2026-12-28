@@ -2,6 +2,60 @@
 
 Setiap versi ditulis dengan bahasa sehari-hari dulu, lalu rincian teknis di bagian "Teknis".
 
+## 0.17.0 (28-12-2026)
+
+### Yang berubah, dengan bahasa awam
+
+- **Tab Tanya.** Ajukan pertanyaan tentang satu rapat atau semua rapat. Jawabannya hanya diambil dari isi rapat, dan setiap jawaban punya tombol waktu yang membuka kalimat aslinya. Jawaban tanpa sumber diberi peringatan. Rapat Rahasia dijawab AI di laptop saja, dan dilewati saat mencari di semua rapat dengan AI awan.
+- **Pencarian lebih pintar.** Mencari "anggaran konsumsi" kini menemukan rapat yang memuat kedua kata itu walau terpisah, termasuk di ringkasan. Pakai tanda kutip untuk frasa persis.
+- **Simpan ke Obsidian.** Dari tombol Ekspor, catatan rapat ditulis ke folder vault: properti, tugas bercentang, dan transkrip yang bisa dilipat. Catatan yang sudah ada tidak ditimpa tanpa persetujuan.
+- **Kirim ke Notion.** Membuat halaman baru di bawah halaman pilihan Anda, dengan tugas bercentang dan transkrip terlipat. Rapat Rahasia ditolak. Suara tidak pernah dikirim.
+- **Perbaikan privasi:** teks rapat yang dihapus dulu masih tertinggal di dalam berkas database. Mulai versi ini isinya ikut dihapus. Rapat yang dihapus sebelum versi ini, dan cadangan database lama, tidak ikut dibersihkan.
+- **Simak iOS (versi awal, belum dirilis)** di folder `ios/`: merekam, mengetik catatan, dan membagikan paket `.simak` ke Simak Windows.
+
+### Teknis
+
+- `Penyimpanan.cari` mencocokkan semua kata di judul, transkrip, dan ringkasan dalam satu lintasan `LIKE`. FTS5 dan embedding tidak dipakai: 350.000 kalimat tersaring dalam sekitar 0,2 detik di mesin uji, dan database tidak perlu migrasi.
+- `notula/tanya.py`: potongan sekitar 700 huruf, BM25, paling banyak 8 sumber, rujukan `[S1]` yang tidak ada dibuang. Tanpa potongan yang cocok, AI tidak dipanggil.
+- `notula/notion.py`: `Notion-Version` 2022-06-28, 100 blok per permintaan, 2000 huruf per teks, `Retry-After` untuk 429. Galat 5xx tidak diulang supaya isi tidak ganda. Token hanya di Credential Manager.
+- `notula/catatan_md.py` untuk Obsidian; `notula/jembatan_integrasi.py` berisi API tampilannya. `PRAGMA secure_delete = ON`.
+- Belum diuji dengan akun Notion, vault Obsidian, dan model AI sungguhan.
+
+## 0.16.0 (13-12-2026)
+
+### Yang berubah, dengan bahasa awam
+
+- **Impor rekaman kini bisa membuka paket dari Simak Android.** Di HP kamu merekam rapat tatap muka dan mengetik catatan, lalu membagikan paket `.simak` lewat menu Bagikan (Quick Share, kabel USB, atau aplikasi lain). Di Simak Windows, pilih Impor rekaman lalu berkas `.simak` itu. Simak membuat rapat baru lengkap dengan catatan dan tanda momen yang kamu buat di HP, lalu memprosesnya seperti rekaman lain. Tidak ada server: paket hanya berpindah kalau kamu membagikannya.
+- Tanda Rahasia dari HP ikut. Rapat yang ditandai Rahasia di HP tetap Rahasia di Simak Windows.
+- Rekaman berformat OGG (Opus) juga bisa dipilih di Impor rekaman.
+- Paket yang rusak, terlalu besar, atau dibuat oleh Simak yang lebih baru ditolak dengan pesan yang jelas. Paket yang sama tidak diimpor dua kali.
+- **Aplikasi Android (versi awal, belum dirilis).** Folder `android/` berisi Simak Android 0.1.0: merekam dengan jeda, catatan ketik dan tanda momen, impor berkas suara, pemulihan rekaman yang terputus saat aplikasi dibuka lagi, tema dan warna aksen yang sama dengan Simak Windows, dan Bagikan paket. Aplikasi ini sengaja tidak punya izin internet. APK uji dibangun otomatis di GitHub.
+
+### Teknis
+
+- Modul baru `notula/paket_hp.py` (`baca_paket`, `salin_audio`) dan `Jembatan.impor_paket`. `impor_file` meneruskan berkas `.simak` ke sana. Paket dibaca tanpa diekstrak: nama berkas suara harus aman dan berakhiran yang didukung, ukuran suara paling banyak 2 GB, `rapat.json` paling banyak 4 MB, momen paling banyak 2000, catatan 500 huruf.
+- Jenis `online` disimpan sebagai jalur `sistem.wav`; selain itu (termasuk kosong dan `campuran`, karena HP hanya punya satu jalur) sebagai `mikrofon.wav` dengan jenis `tatap_muka`. Catatan diketik menjadi momen `catatan` (sudah dikirim ke AI sebagai petunjuk bagian penting).
+- Hasil uji coba merusak (`verify`): emoji terpotong (surrogat tunggal) di judul atau catatan dulu membuat impor gagal dengan galat dan meninggalkan rapat setengah jadi; JSON bersarang sangat dalam dulu menimbulkan `RecursionError`; tanggal ekstrem dulu menimbulkan `OverflowError`; dua rekaman berbeda dengan judul dan menit sama ditolak sebagai duplikat; batas `rapat.json` lebih kecil daripada paket sah terbesar. Semuanya diperbaiki dan diuji. Impor yang gagal di tengah jalan membuang rapat setengah jadi yang dibuatnya sendiri, dan paketnya tidak diubah.
+- Android: pemotongan teks tidak lagi memecah emoji dan karakter kontrol dibuang (`Gudang.rapatkan`); pengujian serentak dan berkas sementara tertinggal ditambahkan (22 tes JVM).
+- Format paket: `kontrak/paket-simak.md` dan contoh `kontrak/contoh/rapat.json`, diuji di `tests/test_paket_hp.py` dan `PaketSimakTest.kt`.
+- Warna Android dibuat dari `gaya.css` oleh `pemasang/buat_token_android.py` (`TokenSimak.kt`); `tests/test_token_android.py` memastikan keduanya sama, urutan aksen sama dengan Windows, dan kontras tombol dan teks aksen tetap di atas 4,5 banding 1.
+- Alur baru `.github/workflows/bangun-android.yml`: tes Python, tes JVM (`testDebugUnitTest`), APK debug, dan pemeriksaan bahwa APK tidak meminta izin internet.
+
+## 0.15.2 (13-12-2026)
+
+### Yang berubah, dengan bahasa awam
+
+- **Ikon Simak di taskbar kini sama dengan ikon barunya.** Simak memasang ikon logo baru langsung ke jendelanya (jendela utama dan jendela mini), jadi tombol di taskbar, Alt+Tab, dan pojok jendela tidak lagi bergantung pada ikon lama yang tersimpan Windows.
+- Pemasang meminta Windows memuat ulang ikon saat Simak dipasang, supaya pintasan di Desktop dan Start Menu ikut berganti.
+- **Bila ikon lama masih tersisa:** ikon yang disematkan (pin) di taskbar menyimpan ikon lamanya. Lepas sematan (klik kanan, Lepas dari taskbar), buka Simak lagi, lalu sematkan ulang. Bila masih lama, jalankan `ie4uinit.exe -show` di jendela Perintah, lalu buka ulang Simak.
+
+### Teknis
+
+- `identitas.pasang_ikon_jendela(judul)`: mencari jendela berjudul itu, memuat `simak.ico` dengan ukuran besar dan kecil sesuai `GetSystemMetrics`, lalu mengirim `WM_SETICON`. Dipanggil dari `jalankan_simak.pasang_ikon` pada peristiwa `shown` dan `loaded` jendela utama dan mini. Tidak pernah melempar galat dan bernilai False di luar Windows.
+- Alasan: `webview.start` tidak memberi ikon pada jendela WinForms, sehingga ikon jendela mengikuti ikon `Simak.exe` (atau Python bila dijalankan dari kode). Ikon sebuah exe juga di-cache Windows per berkas.
+- `Simak.iss`: `ChangesAssociations=yes` agar pemasang memanggil `SHChangeNotify(SHCNE_ASSOCCHANGED)`. Tidak ada asosiasi berkas yang didaftarkan.
+- Tes baru di `tests/test_identitas.py` (pemanggilan `WM_SETICON` dengan `user32` palsu, pemuatan dari jalankan_simak, direktif pemasang).
+
 ## 0.15.1 (06-12-2026)
 
 ### Yang berubah, dengan bahasa awam

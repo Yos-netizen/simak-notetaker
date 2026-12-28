@@ -57,6 +57,12 @@ class Bab:
     ringkas: str = ""
 
 
+def pecah_kata_cari(kata):
+    """'anggaran "dana cadangan"' menjadi ['anggaran', 'dana cadangan']: huruf kecil, tanpa ganda, paling banyak delapan."""
+    bagian = [a or b for a, b in re.findall(r'"([^"]+)"|([^\s"]+)', (kata or "").lower())]
+    return list(dict.fromkeys(b for b in (" ".join(x.split()) for x in bagian) if b))[:8]
+
+
 def kunci_tugas(teks):
     """Kunci tetap untuk satu tugas tindak lanjut, supaya centang bertahan saat ringkasan dibuat ulang.
 
@@ -109,6 +115,8 @@ class Penyimpanan:
         Path(path_db).parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(path_db)
         self.db.execute("PRAGMA foreign_keys = ON")
+        # Tanpa ini, teks rapat yang dihapus masih terbaca di dalam file database
+        self.db.execute("PRAGMA secure_delete = ON")
         # Pindahkan ke versi terbaru; cadangan dibuat dulu bila database sudah berisi rapat
         self.cadangan = migrasi.jalankan(self.db, folder_cadangan=Path(path_db).parent / "cadangan")
         with self.db:
@@ -229,19 +237,42 @@ class Penyimpanan:
         return True
 
     def cari(self, kata):
-        """Rapat yang transkripnya memuat `kata`: {rapat_id: (jumlah kalimat, detik kalimat pertama, teksnya)}.
+        """Rapat yang memuat semua kata di `kata`, tersebar di judul, transkrip, atau ringkasannya.
 
-        LIKE di SQLite tidak membedakan huruf besar dan kecil (huruf Latin biasa).
+        Hasil: {rapat_id: (jumlah kalimat, detik kalimat terbaik, teksnya)}. Detik None berarti hanya ringkasan yang cocok.
+        Teks di antara tanda kutip dicari sebagai frasa utuh. Kalimat terbaik memuat kata terbanyak, lalu yang paling awal.
         """
-        pola = "%" + kata.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        istilah = pecah_kata_cari(kata)
+        if not istilah:
+            return {}
+        pola = ["%" + k.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%" for k in istilah]
+        cocok = " + ".join(f"((teks LIKE ? ESCAPE '\\') << {i})" for i in range(len(pola)))
+        lengkap = (1 << len(pola)) - 1
+        ada, kalimat, ringkasan = {}, {}, {}
+        for rapat_id, topeng in self.db.execute(f"SELECT id, {cocok.replace('teks', 'judul')} FROM rapat", pola):
+            ada[rapat_id] = topeng
+        for rapat_id, mulai, teks, topeng in self.db.execute(
+                f"SELECT * FROM (SELECT rapat_id, mulai, teks, {cocok} AS topeng FROM segmen) WHERE topeng > 0 ORDER BY rapat_id, mulai", pola):
+            ada[rapat_id] |= topeng
+            jumlah, terbaik, m, t = kalimat.get(rapat_id, (0, 0, mulai, teks))
+            nilai = topeng.bit_count()
+            kalimat[rapat_id] = (jumlah + 1, nilai, mulai, teks) if nilai > terbaik else (jumlah + 1, terbaik, m, t)
+        for rapat_id, isi, topeng in self.db.execute(
+                f"SELECT * FROM (SELECT rapat_id, isi, {cocok.replace('teks', 'isi')} AS topeng FROM ringkasan) WHERE topeng > 0", pola):
+            ada[rapat_id] |= topeng
+            ringkasan.setdefault(rapat_id, isi)
         hasil = {}
-        for rapat_id, mulai, teks in self.db.execute(
-                "SELECT rapat_id, mulai, teks FROM segmen WHERE teks LIKE ? ESCAPE '\\' ORDER BY rapat_id, mulai", (pola,)):
-            if rapat_id in hasil:
-                jumlah, m, t = hasil[rapat_id]
-                hasil[rapat_id] = (jumlah + 1, m, t)
+        for rapat_id, topeng in ada.items():
+            if topeng != lengkap:
+                continue
+            if rapat_id in kalimat:
+                jumlah, _, m, t = kalimat[rapat_id]
+                hasil[rapat_id] = (jumlah, m, t)
+            elif rapat_id in ringkasan:
+                baris = [b.strip(" #-*|") for b in ringkasan[rapat_id].splitlines()]
+                hasil[rapat_id] = (0, None, next((b for b in baris if any(k in b.lower() for k in istilah)), ""))
             else:
-                hasil[rapat_id] = (1, mulai, teks)
+                hasil[rapat_id] = (0, None, "")  # hanya judulnya yang cocok
         return hasil
 
     def semua_teks(self):

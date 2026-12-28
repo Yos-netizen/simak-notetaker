@@ -23,22 +23,23 @@ from pathlib import Path
 from notula import ai_lokal, banding_mesin, identitas, perangkat, unduh, ekspor, glosarium, impor, lokasi, mesin_openvino, pengaturan, penyedia, putar
 from notula import kunci as brankas
 from notula.antrean import AKTIF, NAMA_LANGKAH, persen
-from notula import data_pindah, mindmap, notulen_lengkap, transkrip_awan
+from notula import data_pindah, mindmap, notulen_lengkap, paket_hp, transkrip_awan
 from notula.transkrip_awan import BAHASA_DEEPGRAM, SUARA
 from notula.layanan import (LAYANAN, LAYANAN_SUARA, POLA_MODEL_AWAN, alamat_layanan, alamat_lainnya_valid, info_suara,
                             model_layanan, model_usang, nama_layanan)
 from notula.glosarium import tambah_istilah
+from notula.jembatan_integrasi import IntegrasiMixin
 from notula.notulen import susun_paket
 from notula.perekam import NAMA_MIKROFON, NAMA_SISTEM, berkas_audio, file_audio, perbaiki_opus, perbaiki_wav
 from notula.pemakaian import bungkus
 from notula.periksa import periksa
 from notula.ringkasan import koreksi_ringkasan
-from notula.penyimpanan import STATUS_DIREKAM, STATUS_DITRANSKRIP, STATUS_MEREKAM, Penyimpanan, ke_recycle_bin
+from notula.penyimpanan import STATUS_DIREKAM, STATUS_DITRANSKRIP, STATUS_MEREKAM, Penyimpanan, ke_recycle_bin, pecah_kata_cari
 from notula.template import ALIAS, ambil_template, daftar_template
 from notula.transkripsi import jam, jumlah_thread, teks_berlabel
 
 NAMA_APLIKASI = "Simak"
-VERSI = "0.15.1"
+VERSI = "0.17.0"
 BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
 # Token pembicara-1 sampai pembicara-8 di Design System Simak (terbaca di atas kartu dan stabilo);
 # diulang bila pembicara lebih dari delapan
@@ -214,7 +215,7 @@ def keterangan_proses(baris):
     }
 
 
-class Jembatan:
+class Jembatan(IntegrasiMixin):
     def __init__(self, path_db=lokasi.DATABASE, folder_rekaman=lokasi.REKAMAN, antrean=None,
                  perekam=None, daftar_mikrofon=None, buat_ai=None, pencoba_mikrofon=None,
                  buang_berkas=None, beri_tahu=None):
@@ -230,6 +231,7 @@ class Jembatan:
         self._koreksi = {"aktif": False, "rapat_id": None, "kode": "", "usulan": None, "perubahan": [], "masalah_baru": [],
                          "galat": "", "teks": ""}
         self._batal_koreksi = threading.Event()
+        self._siapkan_integrasi()
         self._uji_mesin = {"aktif": False, "tahap": "", "hasil": None, "durasi": 0.0, "galat": ""}
         self._pencoba = pencoba_mikrofon
         self._buang = buang_berkas or ke_recycle_bin  # tes memakai pengganti supaya Recycle Bin tidak terisi
@@ -1042,15 +1044,75 @@ class Jembatan:
         import webview
 
         pilih = self._jendela.create_file_dialog(
-            webview.OPEN_DIALOG, file_types=("Rekaman (*.mp3;*.m4a;*.wav;*.mp4)", "Semua file (*.*)"))
+            webview.OPEN_DIALOG,
+            file_types=("Rekaman atau paket dari HP (*.mp3;*.m4a;*.wav;*.mp4;*.ogg;*.simak)", "Semua file (*.*)"))
         if not pilih:
             return {"ok": False, "batal": True}
         return self.impor_file(pilih[0])
+
+    def impor_paket(self, path):
+        """Impor paket `.simak` dari Simak Android: suara, momen (tanda dan catatan), jenis rapat, dan tanda Rahasia.
+
+        Rekaman HP satu jalur dari mikrofon. Jenis `online` disimpan sebagai jalur sistem, selain itu sebagai jalur
+        mikrofon rapat tatap muka. Tidak ada yang dikirim ke mana pun; pemrosesan mengikuti Pengaturan seperti biasa."""
+        path = Path(path)
+        try:
+            paket = paket_hp.baca_paket(path)
+        except paket_hp.PaketTidakValid as e:
+            return {"ok": False, "pesan": str(e)}
+        jenis = "online" if paket.jenis == "online" else "tatap_muka"
+        nama_jalur = NAMA_SISTEM if jenis == "online" else NAMA_MIKROFON
+        sementara = Path(tempfile.mkdtemp(prefix="simak-paket-"))
+        rapat = None
+        simpan = self._buka()
+        try:
+            for r in simpan.daftar_rapat():
+                # Rekaman yang sama diimpor dua kali: judul, menit mulai, dan durasinya sama. Dua rekaman berbeda yang
+                # kebetulan sejudul pada menit yang sama tetap boleh masuk.
+                sama_durasi = paket.durasi_detik is None or r.durasi_detik is None or abs(r.durasi_detik - paket.durasi_detik) <= 2.0
+                if r.judul == paket.judul and r.mulai == paket.mulai and sama_durasi:
+                    return {"ok": False, "pesan": "Paket ini sudah pernah diimpor (judul, waktu, dan durasinya sama dengan rapat yang ada)."}
+            try:
+                audio = paket_hp.salin_audio(path, paket, sementara)
+            except paket_hp.PaketTidakValid as e:
+                return {"ok": False, "pesan": str(e)}
+            for geser in range(60):
+                try:
+                    rapat = simpan.buat_rapat(paket.judul, paket.mulai + timedelta(seconds=geser), asal="impor")
+                    break
+                except FileExistsError:
+                    continue
+            else:
+                return {"ok": False, "pesan": "Paket ini sudah terlalu sering diimpor."}
+            try:
+                durasi = impor.ubah_ke_wav(audio, rapat.folder / nama_jalur)
+                simpan.selesaikan_rekaman(rapat.id, durasi)
+                simpan.atur_jenis(rapat.id, jenis)
+                simpan.atur_rahasia(rapat.id, paket.rahasia)
+                for m in paket.momen:
+                    simpan.tambah_momen(rapat.id, min(m.detik, durasi), m.jenis, m.teks)
+            except Exception as e:
+                # Impor gagal di tengah jalan: buang rapat setengah jadi yang baru dibuat impor ini saja. Paketnya sendiri
+                # tidak disentuh, jadi bisa dicoba lagi.
+                simpan.hapus_rapat(rapat.id)
+                shutil.rmtree(rapat.folder, ignore_errors=True)
+                alasan = str(e) if isinstance(e, impor.FileTidakDidukung) else "Terjadi galat saat menyimpan rapat dari paket."
+                return {"ok": False, "pesan": alasan + " Rapat setengah jadi dibuang; paketnya tidak diubah."}
+        finally:
+            simpan.tutup()
+            paket_hp.hapus_sementara(sementara)
+        diproses = bool(self._antrean is not None and pengaturan.baca().get("proses_otomatis", True))
+        if diproses:
+            self._antrean.tambah(rapat.id, jenis=jenis)
+        return {"ok": True, "rapat_id": rapat.id, "durasi": jam(durasi), "diproses": diproses,
+                "momen": len(paket.momen), "rahasia": paket.rahasia}
 
     def impor_file(self, path):
         path = Path(path)
         if not path.is_file():
             return {"ok": False, "pesan": "File tidak ditemukan."}
+        if path.suffix.lower() == ".simak":
+            return self.impor_paket(path)
         simpan = self._buka()
         try:
             judul = impor.judul_dari_file(path)
@@ -1246,7 +1308,7 @@ class Jembatan:
     # Cari, pengaturan, kamus istilah
 
     def cari(self, kata):
-        """Cari di semua transkrip; hasilnya per rapat dengan cuplikan kalimat pertama yang cocok."""
+        """Cari semua kata di judul, transkrip, dan ringkasan; per rapat dengan cuplikan kalimat yang paling cocok."""
         kata = " ".join((kata or "").split())
         if len(kata) < 2:
             return []
@@ -1255,7 +1317,9 @@ class Jembatan:
             hasil = simpan.cari(kata)
         finally:
             simpan.tutup()
-        return [{"rapat_id": rid, "jumlah": jumlah, "waktu": jam(mulai), "cuplikan": cuplikan(teks, kata)}
+        istilah = pecah_kata_cari(kata)
+        return [{"rapat_id": rid, "jumlah": jumlah, "waktu": "" if mulai is None else jam(mulai),
+                 "cuplikan": cuplikan(teks, next((k for k in istilah if k in teks.lower()), kata))}
                 for rid, (jumlah, mulai, teks) in hasil.items()]
 
     def sisa_disk(self):

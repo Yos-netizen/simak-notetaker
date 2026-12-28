@@ -61,6 +61,7 @@
   }
   var WARNA = { 'Pengguna 1': '#1F2937', 'Pembicara 1': '#9A4507' };
   var nama = { 'Pembicara 1': 'Hendro' };
+  var integrasi = { obsidian: { folder: '', ada: false }, notion: { terhubung: false, judul: '' } }, obsidianAda = {}, tanyaPalsu = {};
   var SEGMEN = [
     [1, 'Pengguna 1', 'Selamat siang, hari ini kita cek persiapan acara PRK bulan depan.'],
     [6, 'Pengguna 1', 'Bagaimana kabar undangannya?'],
@@ -288,12 +289,12 @@
 
   window.apiPratinjau = {
     // ?pratinjau=sambutan: sambutan pertama kali; ?pratinjau=aimati: Ollama mati sampai tombol Jalankan Ollama ditekan
-    info_aplikasi: function () { return janji({ nama: 'Simak', versi: '0.15.1', pemilik: pemilik, sambutan: sambutan, tema: atur.tema, tampilan: atur }); },
+    info_aplikasi: function () { return janji({ nama: 'Simak', versi: '0.17.0', pemilik: pemilik, sambutan: sambutan, tema: atur.tema, tampilan: atur }); },
     selesaikan_sambutan: function (baru) {
       if (!String(baru || '').trim()) return janji({ ok: false, pesan: 'Nama belum diisi.' });
       pemilik = String(baru).trim();
       sambutan = false;
-      return janji({ ok: true, nama: 'Simak', versi: '0.15.1', pemilik: pemilik, sambutan: false });
+      return janji({ ok: true, nama: 'Simak', versi: '0.17.0', pemilik: pemilik, sambutan: false });
     },
     mulai_coba_mikrofon: function () { mulaiCoba = Date.now(); return janji(tanpaMik ? { ok: false, pesan: 'Mikrofon tidak bisa dibuka.' } : { ok: true }); },
     level_coba_mikrofon: function () {
@@ -425,12 +426,44 @@
     teks_paket: function () { return janji('PERINTAH TEMPLATE\n\nTRANSKRIP\n...'); },
     buka_folder: function () { return janji(false); },
     cari: function (kata) {
-      kata = String(kata || '').trim().toLowerCase();
-      var cocok = SEGMEN.filter(function (s) { return s[2].toLowerCase().indexOf(kata) >= 0; });
-      if (kata.length < 2 || !cocok.length || !sudahDiproses[1]) return janji([]);
+      var istilah = String(kata || '').toLowerCase().split(/\s+/).filter(Boolean);
+      var semua = SEGMEN.map(function (s) { return s[2].toLowerCase(); }).join('\n') + '\ntindak lanjut';
+      if (!sudahDiproses[1] || String(kata || '').trim().length < 2 || !istilah.every(function (k) { return semua.indexOf(k) >= 0; })) return janji([]);
+      var cocok = SEGMEN.filter(function (s) { return istilah.some(function (k) { return s[2].toLowerCase().indexOf(k) >= 0; }); });
+      if (!cocok.length) return janji([{ rapat_id: 1, jumlah: 0, waktu: '', cuplikan: 'Tindak lanjut' }]);
       return janji([{ rapat_id: 1, jumlah: cocok.length, waktu: jam(cocok[0][0]), cuplikan: cocok[0][2] }]);
     },
     status_awan: function () { return janji(statusAwan()); },
+    status_integrasi: function () { return janji(JSON.parse(JSON.stringify(integrasi))); },
+    pilih_folder_obsidian: function () { integrasi.obsidian = { folder: 'D:\\Catatan\\Vault', ada: true }; return janji(Object.assign({ ok: true }, integrasi)); },
+    lupakan_folder_obsidian: function () { integrasi.obsidian = { folder: '', ada: false }; return janji(Object.assign({ ok: true }, integrasi)); },
+    hubungkan_notion: function (token) {
+      if (String(token || '').length < 20) return janji({ ok: false, pesan: 'Token tampak tidak lengkap. Salin ulang seluruhnya dari Notion.' });
+      integrasi.notion = { terhubung: true, judul: 'Notulen Contoh' };
+      return janji(Object.assign({ ok: true }, integrasi));
+    },
+    putuskan_notion: function () { integrasi.notion = { terhubung: false, judul: '' }; return janji(Object.assign({ ok: true }, integrasi)); },
+    simpan_obsidian: function (id, kode, cara) {
+      if (!integrasi.obsidian.folder) return janji({ ok: false, perlu_folder: true, pesan: 'Pilih folder Obsidian dulu di Pengaturan, bagian Obsidian dan Notion.' });
+      if (obsidianAda[id] && !cara) return janji({ ok: false, konfirmasi: 'ada', nama: 'Rapat contoh.md' });
+      obsidianAda[id] = true;
+      return janji({ ok: true, nama: cara === 'salinan' ? 'Rapat contoh (2).md' : 'Rapat contoh.md' });
+    },
+    kirim_notion: function () { return janji({ ok: true }); },
+    buka_halaman_notion: function () { return janji({ ok: true }); },
+    mulai_tanya: function (id, teks, semua) {
+      if (String(teks || '').trim().length < 4) return janji({ ok: false, pesan: 'Tulis pertanyaannya dulu.' });
+      tanyaPalsu = { mulai: Date.now(), teks: teks, semua: semua, id: id, batal: false };
+      return janji({ ok: true });
+    },
+    batalkan_tanya: function () { tanyaPalsu.batal = true; return janji(true); },
+    status_tanya: function () {
+      var aktif = !tanyaPalsu.batal && Date.now() - tanyaPalsu.mulai < 1500;
+      return janji({ aktif: aktif, pertanyaan: tanyaPalsu.teks, teks: aktif ? 'Jawaban contoh sedang ditulis' : '', galat: tanyaPalsu.batal ? 'Dibatalkan.' : '',
+        hasil: aktif || tanyaPalsu.batal ? null : { jawaban: 'Ini jawaban contoh dari data pratinjau [S1]. Bagian kedua diambil dari ringkasan [S2].', rujukan: [1, 2], tanpa_rujukan: false,
+          rahasia_dilewati: tanyaPalsu.semua ? 1 : 0, awan: false,
+          sumber: [{ nomor: 1, rapat_id: 1, judul: 'Persiapan PRK', waktu: jam(SEGMEN[1][0]) }, { nomor: 2, rapat_id: 1, judul: 'Persiapan PRK', waktu: '' }] } });
+    },
     uji_notifikasi: function () { return janji({ ok: true, pesan: 'Notifikasi uji dikirim ke Windows.' }); },
     ganti_model_usang: function (kode) { awan.model[kode] = 'gemini-3.6-flash'; return janji(Object.assign({ ok: true }, statusAwan())); },
     abaikan_model_usang: function () { awan.diabaikan = true; return janji(Object.assign({ ok: true }, statusAwan())); },
@@ -559,7 +592,7 @@
     impor_rekaman: function () {
       var id = Math.max.apply(null, RAPAT.map(function (r) { return r.id; }).concat([0])) + 1;
       RAPAT.unshift({ id: id, judul: 'Rapat mitra 21 10', tanggal: '21 Okt 2026', jam_mulai: '10.00', durasi: '42:10', status: 'Belum ditranskrip', siap: false });
-      return janji({ ok: true, rapat_id: id, durasi: '42:10', diproses: false });
+      return janji({ ok: true, rapat_id: id, durasi: '42:10', diproses: false, momen: 2 });
     },
     ekspor: function (id, kode, bentuk) {
       var r = RAPAT.filter(function (x) { return x.id === id; })[0];

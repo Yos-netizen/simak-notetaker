@@ -32,6 +32,9 @@ BAWAAN = {
     "alamat_lainnya": "",  # alamat https untuk layanan lain yang kompatibel OpenAI
     "model_usang_diabaikan": [],  # 'kode:model' yang pemakainya memilih Biarkan di spanduk model usang
     "awan_dikonfirmasi": False,  # sudah menyetujui peringatan bahwa isi rapat dikirim ke Google
+    "folder_obsidian": "",  # folder vault untuk catatan Markdown; kosong berarti belum dipilih
+    "notion_halaman": "",  # id halaman induk di Notion (tokennya di Credential Manager)
+    "notion_judul": "",
     "tema": "ikut",  # terang, gelap, atau ikut (mengikuti mode Windows)
 }
 

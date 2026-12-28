@@ -158,3 +158,12 @@ def test_rapat_yang_sedang_diproses_tidak_boleh_dihapus(jembatan, tmp_path):
     simpan.tutup()
     assert "sedang diproses" in jembatan.hapus_rapat(r.id)["pesan"]
     assert jembatan.ambil_rapat(r.id) is not None and jembatan.dibuang == []
+
+
+def test_rekaman_aac_yang_ekornya_terpotong_tetap_diimpor(tmp_path):
+    """Aplikasi HP yang dihentikan paksa meninggalkan bingkai AAC terakhir setengah jadi."""
+    from notula import impor
+    from periksa_paket_ios import siapkan
+
+    siapkan(tmp_path / "putus.aac")
+    assert 1.7 < impor.ubah_ke_wav(tmp_path / "putus.aac", tmp_path / "h.wav") < 2.2

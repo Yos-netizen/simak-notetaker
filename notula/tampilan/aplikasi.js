@@ -10,6 +10,7 @@
     info: { nama: 'Simak', pemilik: '' },
     daftar: [], pilih: null, rapat: null,
     tab: 'ringkasan', template: null, ringkasan: null,
+    tanya: { teks: '', semua: false, fase: 'isi', hasil: null, galat: '' },  // teks yang diketik dan jawaban terakhir
     sunting: null, koreksi: null, riwayat: null,  // sunting/koreksi/riwayat ringkasan; masing-masing mencatat `kunci` (rapat|template)
     transkripBuka: false, sorot: -1,
     sidebar: 'buka', melayang: false, besar: false, cari: '', paksaBuka: false
@@ -368,7 +369,7 @@
           (r.diproses ? '<span class="status-kecil">' + aman(r.status) + '</span>' +
             '<span class="bar-kartu" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + r.persen +
             '" aria-label="Kemajuan proses"><span style="width:' + r.persen + '%"></span></span>' : '') +
-          (temu ? '<span class="cuplikan"><b>' + temu.waktu + '</b> ' + aman(temu.cuplikan) +
+          (temu && temu.cuplikan ? '<span class="cuplikan"><b>' + (temu.waktu || 'Ringkasan') + '</b> ' + aman(temu.cuplikan) +
             (temu.jumlah > 1 ? ' <i>(' + temu.jumlah + ' kalimat)</i>' : '') + '</span>' : '') + '</button>';
       }).join('') : '<span class="kosong-kecil">' + (daftarTampil().length ? (keadaan.saring === 'belum' && !keadaan.cari.trim()
         ? 'Semua rapat sudah diringkas.' : 'Tidak ada rapat yang cocok.') : 'Belum ada rapat. Rekaman dan impor akan muncul di sini.') + '</span>') +
@@ -496,7 +497,7 @@
   // Halaman Pengaturan: panel kiri berubah menjadi daftar bagian, klik Simak untuk kembali
 
   var BAGIAN_ATUR = [['umum', 'Umum'], ['tampilan', 'Tampilan'], ['rekam', 'Merekam'], ['ai', 'AI dan transkrip'], ['perangkat', 'Perangkat'],
-    ['kamus', 'Kamus istilah'], ['simpan', 'Penyimpanan']];
+    ['kamus', 'Kamus istilah'], ['integrasi', 'Obsidian dan Notion'], ['simpan', 'Penyimpanan']];
 
   function gambarSidebarAtur(el) {
     el.className = 'sidebar';
@@ -635,12 +636,46 @@
       isi = gambarPerangkat();
     } else if (bagian === 'kamus') {
       isi = gambarKamus(a);
+    } else if (bagian === 'integrasi') {
+      isi = gambarIntegrasi();
     } else {
       isi = gambarPenyimpanan(a);
     }
     return '<div class="tengah muncul"><div class="lebar-sedang halaman-atur">' +
       '<h1 class="judul-halaman">' + judul + '</h1>' +
       '<section class="kartu-atur">' + isi + '</section></div></div>';
+  }
+
+  function muatIntegrasi() {
+    return api.status_integrasi().then(function (h) {
+      keadaan.integrasi = h;
+      if (keadaan.layar === 'pengaturan' && keadaan.bagianAtur === 'integrasi') gambarUtama();
+    });
+  }
+
+  function gambarIntegrasi() {
+    var t = keadaan.integrasi;
+    if (!t) { muatIntegrasi(); return '<div class="memuat">Memuat…</div>'; }
+    var o = t.obsidian, n = t.notion;
+    return '<div class="blok-penyedia pertama"><h3>Obsidian</h3>' +
+      '<span class="keterangan">Catatan rapat ditulis sebagai berkas Markdown ke folder vault Anda, lewat tombol Ekspor di halaman rapat. Tidak ada yang dikirim ke internet oleh Simak. Bila vault itu disinkronkan, catatannya ikut tersinkron.</span>' +
+      (o.folder ? '<p class="keterangan">Folder: <code>' + aman(o.folder) + '</code></p>' : '') +
+      (o.folder && !o.ada ? '<div class="peringatan penting">Folder ini tidak ditemukan. Mungkin dipindah, atau drive-nya belum tersambung.</div>' : '') +
+      '<div class="baris-aksi"><button type="button" class="tombol-garis" data-aksi="pilihFolderObsidian">' + (o.folder ? 'Ganti folder' : 'Pilih folder vault') + '</button>' +
+      (o.folder ? '<button type="button" class="tombol-garis" data-aksi="lupakanFolderObsidian">Lupakan folder</button>' : '') + '</div></div>' +
+      '<div class="blok-penyedia"><h3>Notion</h3>' +
+      '<span class="keterangan">Ringkasan dan transkrip dikirim ke server Notion hanya saat Anda menekan Kirim ke Notion. Rekaman suara tidak pernah dikirim. Rapat bertanda Rahasia ditolak.</span>' +
+      (n.terhubung
+        ? '<p class="keterangan">Halaman tujuan: <b>' + aman(n.judul) + '</b>. Token tersimpan di Windows Credential Manager.</p>' +
+          '<div class="baris-aksi"><button type="button" class="tombol-garis" data-aksi="putuskanNotion">Putuskan Notion</button></div>'
+        : '<ol class="langkah-layanan"><li>Buka <b>notion.so/my-integrations</b>, buat integrasi internal, lalu salin tokennya.</li>' +
+          '<li>Di Notion, buka halaman tujuan. Lewat menu titik tiga, pilih Connections, lalu tambahkan integrasi itu.</li>' +
+          '<li>Salin tautan halaman itu.</li></ol>' +
+          '<label class="label-isian" for="tokenNotion">Token integrasi</label>' +
+          '<input id="tokenNotion" type="password" class="isian" autocomplete="off" spellcheck="false">' +
+          '<label class="label-isian" for="tautanNotion">Tautan halaman tujuan</label>' +
+          '<input id="tautanNotion" class="isian" autocomplete="off" spellcheck="false">' +
+          '<div class="baris-aksi"><button type="button" class="tombol-utama" data-aksi="hubungkanNotion">Uji dan hubungkan</button></div>') + '</div>';
   }
 
   function keteranganTipe(daftar, kode) {
@@ -1067,7 +1102,7 @@
       '<button type="button" class="kartu-pilihan" data-aksi="rekam"><span style="width:44px;height:44px;border-radius:50%;background:var(--rekam);display:flex;align-items:center;justify-content:center"><span class="titik-putih" style="width:14px;height:14px"></span></span>' +
       '<b>Rekam rapat pertama</b><span>Mikrofon dan suara peserta Zoom, Meet, atau Teams terekam bersama. Tanpa bot.</span></button>' +
       '<button type="button" class="kartu-pilihan putus" data-aksi="impor"><span style="width:44px;height:44px;border-radius:12px;background:var(--nila-muda);color:var(--nila);display:flex;align-items:center;justify-content:center">' + ikon.impor + '</span>' +
-      '<b>Impor rekaman</b><span>MP3, M4A, WAV, MP4, termasuk rekaman Zoom dan Fathom.</span></button>' +
+      '<b>Impor rekaman</b><span>MP3, M4A, WAV, MP4, OGG, termasuk rekaman Zoom dan Fathom, dan paket .simak dari Simak Android.</span></button>' +
       '</div></div></div>';
   }
 
@@ -1395,7 +1430,10 @@
   function tandaiKata(teksAman) {
     var kata = keadaan.kataSorot;
     if (!kata) return teksAman;
-    var pola = new RegExp(aman(kata).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+    // Sama dengan penyimpanan.pecah_kata_cari: tiap kata ditandai sendiri, teks dalam kutip sebagai frasa
+    var bagian = (kata.match(/"[^"]+"|[^\s"]+/g) || []).map(function (k) { return aman(k.replace(/"/g, '').trim()); }).filter(Boolean);
+    if (!bagian.length) return teksAman;
+    var pola = new RegExp(bagian.map(function (k) { return k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('|'), 'gi');
     return teksAman.replace(pola, function (k) { return '<mark>' + k + '</mark>'; });
   }
 
@@ -1607,8 +1645,9 @@
       '<div class="tab" role="tablist">' +
       '<button type="button" role="tab" aria-selected="' + (keadaan.tab === 'ringkasan') + '" class="' + (keadaan.tab === 'ringkasan' ? 'aktif' : '') + '" data-aksi="tab" data-tab="ringkasan">Ringkasan</button>' +
       '<button type="button" role="tab" aria-selected="' + (keadaan.tab === 'pembicara') + '" class="' + (keadaan.tab === 'pembicara' ? 'aktif' : '') + '" data-aksi="tab" data-tab="pembicara">Pembicara</button>' +
-      '<button type="button" role="tab" aria-selected="' + (keadaan.tab === 'peta') + '" class="' + (keadaan.tab === 'peta' ? 'aktif' : '') + '" data-aksi="tab" data-tab="peta">Peta pikiran</button></div>' +
-      (keadaan.tab === 'ringkasan' ? gambarRingkasan(r) : (keadaan.tab === 'peta' ? gambarPeta(r) : gambarPembicara(r))) +
+      '<button type="button" role="tab" aria-selected="' + (keadaan.tab === 'peta') + '" class="' + (keadaan.tab === 'peta' ? 'aktif' : '') + '" data-aksi="tab" data-tab="peta">Peta pikiran</button>' +
+      '<button type="button" role="tab" aria-selected="' + (keadaan.tab === 'tanya') + '" class="' + (keadaan.tab === 'tanya' ? 'aktif' : '') + '" data-aksi="tab" data-tab="tanya">Tanya</button></div>' +
+      (keadaan.tab === 'ringkasan' ? gambarRingkasan(r) : (keadaan.tab === 'peta' ? gambarPeta(r) : (keadaan.tab === 'tanya' ? '<div id="blokTanya">' + gambarTanya(r) + '</div>' : gambarPembicara(r)))) +
       '</section>' +
       (keadaan.transkripBuka && r.ada_transkrip ? gambarTranskrip(r) : '') +
       '</div></div>';
@@ -1771,6 +1810,70 @@
     }, function () { memintaTeks = false; });
   }, 700);
 
+  function gambarTanya(r) {
+    var t = keadaan.tanya;
+    if (!r.ada_transkrip && !t.semua && t.fase !== 'kerja') {
+      return '<div class="belum-dibuat">Rapat ini belum ditranskrip, jadi belum ada yang bisa ditanyakan.</div>';
+    }
+    var kerja = t.fase === 'kerja';
+    var html = '<article class="kartu kartu-tanya"><label class="label-isian" for="teksTanya">Pertanyaan</label>' +
+      '<textarea id="teksTanya" class="isian-panjang" rows="2" maxlength="400" placeholder="Contoh: berapa anggaran konsumsi yang disepakati?" data-masukan="tanya"' + (kerja ? ' disabled' : '') + '>' + aman(t.teks) + '</textarea>' +
+      '<div class="baris-tanya"><div class="chip-template" role="radiogroup" aria-label="Cari jawaban di">' +
+      [[false, 'Rapat ini'], [true, 'Semua rapat']].map(function (p) {
+        return '<button type="button" role="radio" aria-checked="' + (t.semua === p[0]) + '" class="' + (t.semua === p[0] ? 'aktif' : '') + '" data-aksi="cakupanTanya" data-semua="' + (p[0] ? '1' : '') + '"' + (kerja ? ' disabled' : '') + '>' + p[1] + '</button>';
+      }).join('') + '</div>' +
+      (kerja ? '<button type="button" class="tombol-garis" data-aksi="batalkanTanya">Batalkan</button>'
+        : '<button type="button" class="tombol-utama" data-aksi="kirimTanya">Tanyakan</button>') + '</div>' +
+      '<span class="keterangan">' + (r.rahasia && !t.semua ? 'Rapat ini Rahasia, jadi hanya AI di laptop yang dipakai.'
+        : keadaan.awanAktif ? 'Potongan rapat yang berkaitan dikirim ke ' + aman(keadaan.awanNama || 'layanan awan') + '. Rapat Rahasia tidak ikut.'
+        : 'Dijawab oleh AI di laptop ini.') + '</span></article>';
+    if (kerja) {
+      return html + '<div class="kotak-menulis" aria-live="polite"><div class="baris-menulis"><span class="titik-denyut nila"></span><b>Mencari jawaban</b></div>' +
+        (t.alir ? '<p class="alir-tanya">' + aman(t.alir) + '</p>' : '') + '</div>';
+    }
+    if (!t.hasilSemua && t.untuk && t.untuk !== r.id) return html;  // jawaban untuk rapat lain tidak ditampilkan di sini
+    if (t.galat) return html + '<div class="peringatan penting" role="alert">' + aman(t.galat) + '</div>';
+    if (!t.hasil) return html;
+    var h = t.hasil, sumber = {};
+    h.sumber.forEach(function (s) { sumber[s.nomor] = s; });
+    function tombolSumber(s, isi) {
+      return '<button type="button" class="waktu" data-aksi="bukaSumber" data-id="' + s.rapat_id + '" data-waktu="' + s.waktu + '" title="Buka ' + aman(s.judul) + '">' + isi + '</button>';
+    }
+    var jawaban = h.jawaban.split(/\n+/).map(function (b) {
+      return '<p>' + aman(b).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\[S(\d+)\]/g, function (m, n) {
+        var s = sumber[n];
+        return s ? tombolSumber(s, s.waktu || 'ringkasan') : '';
+      }) + '</p>';
+    }).join('');
+    return html + '<article class="kartu kartu-jawaban" aria-live="polite"><h2>' + aman(t.ditanya) + '</h2>' + jawaban +
+      (h.tanpa_rujukan ? '<div class="peringatan penting">Jawaban ini tidak menyebut sumbernya. Periksa sendiri di transkrip sebelum dipakai.</div>' : '') +
+      (t.hasilSemua && h.sumber.length ? '<ul class="daftar-sumber">' + h.sumber.map(function (s) {
+        return '<li>' + tombolSumber(s, s.waktu || 'ringkasan') + ' ' + aman(s.judul) + '</li>';
+      }).join('') + '</ul>' : '') +
+      (h.rahasia_dilewati ? '<span class="keterangan">' + h.rahasia_dilewati + ' rapat Rahasia tidak ikut dicari karena AI awan sedang dipakai.</span>' : '') + '</article>';
+  }
+
+  function segarkanTanya() {
+    var el = document.getElementById('blokTanya');
+    if (el && keadaan.rapat) el.innerHTML = gambarTanya(keadaan.rapat);
+  }
+
+  var memantauTanya = false;
+  setInterval(function () {
+    var t = keadaan.tanya;
+    if (!api || MINI || memantauTanya || t.fase !== 'kerja') return;
+    memantauTanya = true;
+    api.status_tanya().then(function (st) {
+      memantauTanya = false;
+      if (st.aktif) {
+        if (t.alir !== st.teks) { t.alir = st.teks; segarkanTanya(); }
+        return;
+      }
+      t.fase = 'isi'; t.alir = ''; t.hasil = st.hasil; t.galat = st.galat; t.ditanya = st.pertanyaan;
+      segarkanTanya();
+    }, function () { memantauTanya = false; });
+  }, 600);
+
   // Kotak koreksi digambar sendiri (tanpa menggambar ulang halaman), supaya ketikan di isian lain tidak hilang
   function segarkanKoreksi() {
     var el = document.getElementById('blokKoreksi');
@@ -1855,7 +1958,7 @@
       keadaan.usulKamus = null;
       if (pemutar.rapat && pemutar.rapat !== id) hentikanPutar();
       // Dari hasil pencarian: buka transkrip di kalimat yang cocok
-      bukaRapat(id).then(function () { if (temu) lompatKe(temu.waktu); });
+      bukaRapat(id).then(function () { if (temu && temu.waktu) lompatKe(temu.waktu); });
     },
     tab: function (el) { keadaan.tab = el.dataset.tab; gambarUtama(); },
     ubahKatalog: function () { keadaan.katalogBuka = !keadaan.katalogBuka; gambarUtama(); },
@@ -2273,12 +2376,15 @@
       api.impor_rekaman().then(function (h) {
         if (h.batal) return;
         if (!h.ok) { beriTahu(h.pesan); return; }
-        beriTahu('Rekaman diimpor (' + h.durasi + ').' + (h.diproses ? ' Simak memprosesnya di latar belakang.' : ''));
+        beriTahu('Rekaman diimpor (' + h.durasi + ').' + (h.momen ? ' ' + h.momen + ' catatan dan tanda ikut.' : '') + (h.diproses ? ' Simak memprosesnya di latar belakang.' : ''));
         keadaan.pilih = h.rapat_id;
         return muatDaftar().then(function () { return bukaRapat(h.rapat_id); });
       });
     },
-    ekspor: function () { keadaan.modal = 'ekspor'; gambarModal(); },
+    ekspor: function () {
+      keadaan.konfirmasiObsidian = null;
+      api.status_integrasi().then(function (h) { keadaan.integrasi = h; keadaan.modal = 'ekspor'; gambarModal(); });
+    },
     eksporSebagai: function (el) {
       var r = keadaan.rapat;
       keadaan.modal = null;
@@ -2540,6 +2646,75 @@
         gambarUtama();
       });
     },
+    cakupanTanya: function (el) { keadaan.tanya.semua = !!el.dataset.semua; segarkanTanya(); },
+    kirimTanya: function () {
+      var t = keadaan.tanya;
+      api.mulai_tanya(keadaan.rapat.id, t.teks, t.semua).then(function (h) {
+        if (!h.ok) { t.galat = h.pesan; t.hasil = null; t.untuk = keadaan.rapat.id; segarkanTanya(); return; }
+        t.galat = ''; t.hasil = null; t.alir = ''; t.fase = 'kerja'; t.hasilSemua = t.semua; t.untuk = keadaan.rapat.id;
+        segarkanTanya();
+      });
+    },
+    batalkanTanya: function () { api.batalkan_tanya(); },
+    bukaSumber: function (el) {
+      var id = Number(el.dataset.id), waktu = el.dataset.waktu;
+      if (keadaan.rapat && keadaan.rapat.id === id) {
+        if (waktu) lompatKe(waktu); else { keadaan.tab = 'ringkasan'; gambarUtama(); }
+        return;
+      }
+      if (!waktu) keadaan.tab = 'ringkasan';
+      bukaRapat(id).then(function () { if (waktu) lompatKe(waktu); });
+    },
+
+    pilihFolderObsidian: function () {
+      api.pilih_folder_obsidian().then(function (h) { if (h.ok) { keadaan.integrasi = h; gambarUtama(); beriTahu('Folder Obsidian dipilih.'); } });
+    },
+    lupakanFolderObsidian: function () {
+      api.lupakan_folder_obsidian().then(function (h) { keadaan.integrasi = h; gambarUtama(); beriTahu('Folder dilupakan. Catatan di dalamnya tidak dihapus.'); });
+    },
+    hubungkanNotion: function (el) {
+      var token = document.getElementById('tokenNotion'), tautan = document.getElementById('tautanNotion');
+      el.disabled = true;
+      api.hubungkan_notion(token.value, tautan.value).then(function (h) {
+        el.disabled = false;
+        if (!h.ok) { beriTahu(h.pesan); return; }
+        keadaan.integrasi = h;
+        gambarUtama();
+        beriTahu('Terhubung ke halaman ' + h.notion.judul + '.');
+      });
+    },
+    putuskanNotion: function () {
+      api.putuskan_notion().then(function (h) {
+        if (!h.ok) { beriTahu(h.pesan); return; }
+        keadaan.integrasi = h; gambarUtama(); beriTahu('Token Notion dihapus. Halaman di Notion tidak berubah.');
+      });
+    },
+    simpanObsidian: function (el) {
+      var r = keadaan.rapat, k = keadaan.konfirmasiObsidian || {};
+      var cara = (el && el.dataset.cara) || k.cara || '', setuju = !!(el && el.dataset.rahasia) || !!k.setuju;
+      api.simpan_obsidian(r.id, keadaan.template, cara, setuju).then(function (h) {
+        if (h.konfirmasi) {
+          keadaan.konfirmasiObsidian = { jenis: h.konfirmasi, nama: h.nama, cara: cara, setuju: setuju };
+          keadaan.modal = 'obsidian';
+          gambarModal();
+          return;
+        }
+        aksi.tutupModal();
+        if (h.perlu_folder) { keadaan.integrasi = null; keadaan.bagianAtur = 'integrasi'; aksi.pengaturan(); }
+        beriTahu(h.ok ? 'Tersimpan di Obsidian: ' + h.nama : h.pesan);
+      });
+    },
+    kirimNotion: function () {
+      var r = keadaan.rapat, centang = document.getElementById('notionTranskrip');
+      var dengan = !centang || centang.checked;
+      aksi.tutupModal();
+      beriTahu('Mengirim ke Notion...');
+      api.kirim_notion(r.id, keadaan.template, dengan).then(function (h) {
+        if (!h.ok) { beriTahu(h.pesan); return; }
+        beriTahuAksi('Halaman Notion dibuat.', 'Buka', function () { api.buka_halaman_notion(); }, function () {});
+      });
+    },
+
     // Koreksi dengan AI: hasilnya usulan dulu, baru disimpan saat Terapkan
     bukaKoreksi: function () {
       keadaan.sunting = null;
@@ -2631,6 +2806,7 @@
   document.addEventListener('input', function (e) {
     // Isian sunting dan koreksi hanya dicatat; layar tidak digambar ulang supaya ketikan tidak hilang
     if (e.target.dataset.masukan === 'sunting' && keadaan.sunting) keadaan.sunting.teks = e.target.value;
+    if (e.target.dataset.masukan === 'tanya') keadaan.tanya.teks = e.target.value;
     if (e.target.dataset.masukan === 'koreksi' && keadaan.koreksi) keadaan.koreksi.teks = e.target.value;
     if (e.target.dataset.masukan === 'cari') {
       keadaan.cari = e.target.value;
@@ -2688,6 +2864,7 @@
       if (arah) { e.preventDefault(); geserSkala(arah); return; }
       if (e.key === '0' || e.code === 'Numpad0') { e.preventDefault(); aksi.skalaAsli(); return; }
     }
+    if (e.key === 'Enter' && !e.shiftKey && e.target.id === 'teksTanya') { e.preventDefault(); aksi.kirimTanya(); return; }
     if (e.key === 'Enter' && e.target.id === 'kunciLayanan') { e.preventDefault(); aksi.simpanKunci(); return; }
     if (e.key === 'Enter' && e.target.id === 'kunciSuara') { e.preventDefault(); aksi.simpanKunciSuara(); return; }
     if (e.target.id === 'isianKalimat') {
@@ -2713,6 +2890,18 @@
     }
     if (e.key === 'Escape' && keadaan.modal) aksi.tutupModal();
   });
+
+  function gambarTujuanEkspor(r) {
+    var t = keadaan.integrasi;
+    if (!t) return '';
+    return '<div class="baris-kelola"><div><b>Obsidian</b><span class="keterangan">' + (t.obsidian.folder ? aman(t.obsidian.folder) : 'Folder vault belum dipilih') + '</span></div>' +
+      '<button type="button" class="tombol-garis kecil" data-aksi="simpanObsidian">' + (t.obsidian.folder ? 'Simpan ke Obsidian' : 'Pilih folder') + '</button></div>' +
+      '<div class="baris-kelola"><div><b>Notion</b>' + (r.rahasia ? '<span class="keterangan">Rapat Rahasia tidak dikirim ke Notion.</span></div></div>'
+        : !t.notion.terhubung ? '<span class="keterangan">Belum dihubungkan. Atur di Pengaturan, bagian Obsidian dan Notion.</span></div></div>'
+        : '<span class="keterangan">Halaman baru di bawah ' + aman(t.notion.judul) + '</span>' +
+          '<label class="centang-kecil"><input type="checkbox" id="notionTranskrip" checked> Sertakan transkrip</label></div>' +
+          '<button type="button" class="tombol-garis kecil" data-aksi="kirimNotion">Kirim ke Notion</button></div>');
+  }
 
   var pewaktuUkuran = null;
   window.addEventListener('resize', function () {
@@ -2784,7 +2973,18 @@
         ' disimpan sebagai file di laptop ini.</p>' +
         '<div class="aksi-modal"><button type="button" class="tombol-garis" data-aksi="tutupModal">Batal</button>' +
         '<button type="button" class="tombol-garis" data-aksi="eksporSebagai" data-bentuk="md">Markdown (.md)</button>' +
-        '<button type="button" class="tombol-utama" data-aksi="eksporSebagai" data-bentuk="docx">Word (.docx)</button></div>';
+        '<button type="button" class="tombol-utama" data-aksi="eksporSebagai" data-bentuk="docx">Word (.docx)</button></div>' +
+        gambarTujuanEkspor(keadaan.rapat);
+    } else if (keadaan.modal === 'obsidian') {
+      var kf = keadaan.konfirmasiObsidian;
+      isi = kf.jenis === 'rahasia'
+        ? '<h2 id="judulModal">Simpan rapat Rahasia ke Obsidian?</h2><p>Catatan ditulis ke folder di laptop ini. Bila folder itu disinkronkan (iCloud, OneDrive, atau Obsidian Sync), isinya ikut keluar dari laptop.</p>' +
+          '<div class="aksi-modal"><button type="button" class="tombol-garis" data-aksi="tutupModal">Batal</button>' +
+          '<button type="button" class="tombol-utama" data-aksi="simpanObsidian" data-rahasia="1">Simpan ke Obsidian</button></div>'
+        : '<h2 id="judulModal">Catatan ini sudah ada</h2><p><b>' + aman(kf.nama) + '</b> sudah ada di folder Obsidian. Menimpanya menghapus semua yang Anda tambahkan di catatan itu.</p>' +
+          '<div class="aksi-modal"><button type="button" class="tombol-garis" data-aksi="tutupModal">Batal</button>' +
+          '<button type="button" class="tombol-garis" data-aksi="simpanObsidian" data-cara="timpa">Timpa</button>' +
+          '<button type="button" class="tombol-utama" data-aksi="simpanObsidian" data-cara="salinan">Simpan salinan baru</button></div>';
     } else if (keadaan.modal === 'awan') {
       var ml = keadaan.modalLayanan || { kode: '', nama: 'layanan awan' };
       var nl = aman(ml.nama.split(' (')[0]);

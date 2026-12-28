@@ -81,7 +81,7 @@ button { cursor: pointer; transition: background-color .18s ease, border-color .
 button:hover { filter: brightness(.96); }
 button:active { transform: scale(.98); }
 button:disabled { cursor: not-allowed; opacity: .55; }
-button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--aksen-teks); outline-offset: 2px; }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid var(--aksen-teks); outline-offset: 2px; }
 input { transition: border-color .18s ease, box-shadow .18s ease; }
 input:focus { border-color: var(--nila) !important; outline: none; }
 h1, h2, h3, p { margin: 0; }
@@ -720,3 +720,14 @@ input:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--nila) 28%, transpar
 .titik-tingkat { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; background: var(--redup); vertical-align: middle; }
 .titik-tingkat.peringatan { background: var(--titik-belum); }
 .titik-tingkat.saran { background: var(--nila); }
+
+/* Tab Tanya, serta tujuan Obsidian dan Notion di kotak Ekspor */
+.tab { overflow-x: auto; }
+.tab button { flex: 0 0 auto; white-space: nowrap; }
+#blokTanya { display: flex; flex-direction: column; gap: 16px; }
+.baris-tanya { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+.alir-tanya, .kartu-jawaban p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.daftar-sumber { list-style: none; margin: 0; padding: 12px 0 0; border-top: 1px solid var(--garis); display: flex; flex-direction: column; gap: 8px; }
+.kartu-jawaban .daftar-sumber { padding-left: 0; font-size: 14px; }
+.blok-penyedia.pertama { margin-top: 0; padding-top: 0; border-top: 0; }
+.centang-kecil { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 13px; cursor: pointer; }
